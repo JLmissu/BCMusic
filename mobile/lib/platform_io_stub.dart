@@ -11,6 +11,14 @@ class JsonClient {
     Map<String, String> headers = const {},
   }) async => null;
 
+  Future<List<dynamic>?> getList(
+    Uri uri, {
+    required Duration responseTimeout,
+    Duration? bodyTimeout,
+    required int maxBytes,
+    Map<String, String> headers = const {},
+  }) async => null;
+
   void close() {}
 }
 

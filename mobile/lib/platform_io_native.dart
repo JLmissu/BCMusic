@@ -11,7 +11,7 @@ class JsonClient {
   final Duration _connectionTimeout;
   final HttpClient _client;
 
-  Future<Map<String, dynamic>?> get(
+  Future<Object?> _getJson(
     Uri uri, {
     required Duration responseTimeout,
     Duration? bodyTimeout,
@@ -40,9 +40,7 @@ class JsonClient {
         }
         bytes.addAll(chunk);
       }
-      final json = jsonDecode(utf8.decode(bytes));
-      if (json is! Map<String, dynamic>) throw const FormatException();
-      return json;
+      return jsonDecode(utf8.decode(bytes));
     } on SocketException {
       request?.abort();
       throw PlatformException(code: 'offline');
@@ -50,6 +48,44 @@ class JsonClient {
       request?.abort();
       rethrow;
     }
+  }
+
+  Future<Map<String, dynamic>?> get(
+    Uri uri, {
+    required Duration responseTimeout,
+    Duration? bodyTimeout,
+    required int maxBytes,
+    Map<String, String> headers = const {},
+  }) async {
+    final json = await _getJson(
+      uri,
+      responseTimeout: responseTimeout,
+      bodyTimeout: bodyTimeout,
+      maxBytes: maxBytes,
+      headers: headers,
+    );
+    if (json == null) return null;
+    if (json is! Map<String, dynamic>) throw const FormatException();
+    return json;
+  }
+
+  Future<List<dynamic>?> getList(
+    Uri uri, {
+    required Duration responseTimeout,
+    Duration? bodyTimeout,
+    required int maxBytes,
+    Map<String, String> headers = const {},
+  }) async {
+    final json = await _getJson(
+      uri,
+      responseTimeout: responseTimeout,
+      bodyTimeout: bodyTimeout,
+      maxBytes: maxBytes,
+      headers: headers,
+    );
+    if (json == null) return null;
+    if (json is! List<dynamic>) throw const FormatException();
+    return json;
   }
 
   void close() => _client.close(force: true);

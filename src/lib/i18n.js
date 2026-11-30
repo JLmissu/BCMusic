@@ -122,10 +122,6 @@ export const dictionaries = {
     lyrics: {
       title: 'Lời bài hát',
       open: 'Mở lời bài hát',
-      close: 'Đóng lời bài hát',
-      unavailableTitle: 'Chưa có lời bài hát',
-      unavailableDescription: 'BCMusic đã dựng sẵn khung lời. Muốn có lời thật, mình cần nối thêm nguồn lyrics/API hợp lệ.',
-      hint: 'Khi có lyrics, phần này sẽ hiện song song lúc phát nhạc.',
     },
     history: {
       title: 'Lịch sử nghe',
@@ -327,10 +323,6 @@ export const dictionaries = {
     lyrics: {
       title: 'Lyrics',
       open: 'Open lyrics',
-      close: 'Close lyrics',
-      unavailableTitle: 'No lyrics yet',
-      unavailableDescription: 'BCMusic has the lyrics panel ready. To show real lyrics, we need to connect a valid lyrics source/API.',
-      hint: 'When lyrics are available, they will appear alongside playback here.',
     },
     history: {
       title: 'Listening History',

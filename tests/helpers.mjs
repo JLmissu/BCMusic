@@ -44,7 +44,16 @@ export async function loadModule(file, options = {}, extraGlobals = {}) {
       },
       module: { type: 'es6' },
     }).code;
-    const loadedModule = new vm.SourceTextModule(transformed, { context, identifier: filename });
+    const loadedModule = new vm.SourceTextModule(transformed, {
+      context,
+      identifier: filename,
+      importModuleDynamically: async (specifier, referencingModule) => {
+        const loaded = await resolve(specifier, referencingModule);
+        if (loaded.status === 'unlinked') await loaded.link(resolve);
+        if (loaded.status === 'linked') await loaded.evaluate();
+        return loaded;
+      },
+    });
     modules.set(filename, loadedModule);
     return loadedModule;
   }

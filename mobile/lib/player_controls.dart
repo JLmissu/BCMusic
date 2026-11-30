@@ -440,6 +440,7 @@ class _NowPlayingState extends State<_NowPlaying> {
   LyricsData? _lyrics;
   bool _loadingLyrics = false;
   String? _loadedLyricsTrackId;
+  bool _loadedLyricsDurationKnown = false;
   final ScrollController _lyricsScroll = ScrollController();
   int _lastActiveLyric = -1;
   bool _userScrollingLyrics = false;
@@ -468,14 +469,42 @@ class _NowPlayingState extends State<_NowPlaying> {
       if (_loadedLyricsTrackId != null) {
         setState(() {
           _loadedLyricsTrackId = null;
+          _loadedLyricsDurationKnown = false;
           _lyrics = null;
           _loadingLyrics = false;
         });
       }
       return;
     }
-    if (_loadedLyricsTrackId == trackId) return;
+    if (_loadedLyricsTrackId == trackId) {
+      if (!_loadedLyricsDurationKnown &&
+          durationMs > 0 &&
+          !_loadingLyrics &&
+          _lyrics != null &&
+          !_lyrics!.isSynced &&
+          !_lyrics!.isInstrumental) {
+        _loadedLyricsDurationKnown = true;
+        _lyricsRepo
+            .getLyrics(
+              trackId: trackId,
+              rawTitle: title,
+              rawArtist: artist,
+              durationMs: durationMs,
+              forceRefresh: true,
+            )
+            .then((data) {
+              if (mounted &&
+                  _loadedLyricsTrackId == trackId &&
+                  (data.hasLyrics || data.isInstrumental)) {
+                setState(() => _lyrics = data);
+              }
+            })
+            .catchError((_) {});
+      }
+      return;
+    }
     _loadedLyricsTrackId = trackId;
+    _loadedLyricsDurationKnown = durationMs > 0;
     _loadingLyrics = true;
     _lyrics = null;
     _lastActiveLyric = -1;
@@ -502,6 +531,56 @@ class _NowPlayingState extends State<_NowPlaying> {
             });
           }
         });
+  }
+
+  Future<void> _openLyricsSearchSheet(
+    BuildContext context,
+    String trackId,
+    String rawTitle,
+    String rawArtist,
+    int durationMs,
+  ) async {
+    final initial = resolveLyricsQuery(rawTitle, rawArtist);
+    final picked = await showModalBottomSheet<({String title, String artist})>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _LyricsSearchSheet(
+        initialTitle: initial.title,
+        initialArtist: initial.artist,
+      ),
+    );
+    if (!mounted || picked == null) return;
+    final isReset = picked.title.isEmpty && picked.artist.isEmpty;
+    if (!isReset && (picked.title.isEmpty || picked.artist.isEmpty)) return;
+    setState(() {
+      _loadingLyrics = true;
+      _lastActiveLyric = -1;
+    });
+    try {
+      final data = await _lyricsRepo.getLyrics(
+        trackId: trackId,
+        rawTitle: rawTitle,
+        rawArtist: rawArtist,
+        durationMs: durationMs,
+        customTitle: isReset ? null : picked.title,
+        customArtist: isReset ? null : picked.artist,
+        forceRefresh: true,
+      );
+      if (mounted && _loadedLyricsTrackId == trackId) {
+        setState(() {
+          _lyrics = data;
+          _loadingLyrics = false;
+        });
+      }
+    } catch (_) {
+      if (mounted && _loadedLyricsTrackId == trackId) {
+        setState(() {
+          _lyrics = LyricsData.empty;
+          _loadingLyrics = false;
+        });
+      }
+    }
   }
 
   Widget _buildPlayerBackground(String? path, String? url) {
@@ -577,7 +656,9 @@ class _NowPlayingState extends State<_NowPlaying> {
       final currentTrackId =
           track?.id ??
           (sourceItem != null ? 'source_${sourceItem.url.hashCode}' : null);
-      _syncLyrics(currentTrackId, title, artist, player.durationMs);
+      final effectiveDurationMs =
+          player.durationMs > 0 ? player.durationMs : (track?.durationMs ?? 0);
+      _syncLyrics(currentTrackId, title, artist, effectiveDurationMs);
 
       const tabTitles = ['Đang phát', 'Tiếp theo', 'Lời bài hát'];
       final disableAnimations = MediaQuery.disableAnimationsOf(context);
@@ -1517,6 +1598,20 @@ class _NowPlayingState extends State<_NowPlaying> {
                   ],
                 ),
               ),
+              if (_loadedLyricsTrackId != null)
+                IconButton(
+                  tooltip: 'Tìm theo tên khác',
+                  onPressed: () => _openLyricsSearchSheet(
+                    context,
+                    _loadedLyricsTrackId!,
+                    title,
+                    artist,
+                    player.durationMs > 0
+                        ? player.durationMs
+                        : (track?.durationMs ?? 0),
+                  ),
+                  icon: const Icon(Icons.search_rounded, size: 20),
+                ),
               IconButton(
                 onPressed: controller.togglePlay,
                 icon: Icon(
@@ -1553,13 +1648,33 @@ class _NowPlayingState extends State<_NowPlaying> {
                   style: TextStyle(color: Color(0xffa08eb3), fontSize: 14),
                 ),
                 const SizedBox(height: 10),
-                TextButton.icon(
-                  onPressed: () {
-                    _loadedLyricsTrackId = null;
-                    setState(() {});
-                  },
-                  icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: const Text('Thử tìm lại'),
+                Wrap(
+                  spacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () {
+                        _loadedLyricsTrackId = null;
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text('Thử tìm lại'),
+                    ),
+                    if (_loadedLyricsTrackId != null)
+                      TextButton.icon(
+                        onPressed: () => _openLyricsSearchSheet(
+                          context,
+                          _loadedLyricsTrackId!,
+                          title,
+                          artist,
+                          player.durationMs > 0
+                              ? player.durationMs
+                              : (track?.durationMs ?? 0),
+                        ),
+                        icon: const Icon(Icons.search_rounded, size: 16),
+                        label: const Text('Tìm theo tên khác'),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -2014,3 +2129,79 @@ class _NowPlayingState extends State<_NowPlaying> {
 }
 
 enum _PlayerAction { playlist, download, share, timer }
+
+class _LyricsSearchSheet extends StatefulWidget {
+  const _LyricsSearchSheet({
+    required this.initialTitle,
+    required this.initialArtist,
+  });
+
+  final String initialTitle, initialArtist;
+
+  @override
+  State<_LyricsSearchSheet> createState() => _LyricsSearchSheetState();
+}
+
+class _LyricsSearchSheetState extends State<_LyricsSearchSheet> {
+  late final TextEditingController _titleCtrl = TextEditingController(
+    text: widget.initialTitle,
+  );
+  late final TextEditingController _artistCtrl = TextEditingController(
+    text: widget.initialArtist,
+  );
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _artistCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      20,
+      16,
+      20,
+      20 + MediaQuery.viewInsetsOf(context).bottom,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Tìm lời theo tên khác',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _titleCtrl,
+          decoration: const InputDecoration(labelText: 'Tên bài hát'),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _artistCtrl,
+          decoration: const InputDecoration(labelText: 'Nghệ sĩ'),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, (title: '', artist: '')),
+              child: const Text('Đặt lại'),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                (title: _titleCtrl.text.trim(), artist: _artistCtrl.text.trim()),
+              ),
+              child: const Text('Tìm lời'),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}

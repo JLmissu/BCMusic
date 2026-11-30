@@ -6,6 +6,7 @@ import { Check, ExternalLink, FileText, ListMusic, ListPlus, Play, Radio, X } fr
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
+import LyricsPanel from '@/components/LyricsPanel';
 import { formatDate, formatDateTime, getDictionary } from '@/lib/i18n';
 import { useMusicStore, useSettingsStore } from '@/lib/store';
 import { safeSourceUrl } from '@/lib/url-policy';
@@ -260,20 +261,14 @@ export default function SongModal() {
             </div>
 
             <section className="detail-chip mt-4">
-              <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-pink-400">
-                <FileText size={15} />
-                {t.lyrics.title}
-              </div>
-              {viewingSong.lyrics ? (
-                <p className="max-h-40 overflow-y-auto whitespace-pre-line text-sm leading-7">
-                  {viewingSong.lyrics}
-                </p>
-              ) : (
-                <div>
-                  <p className="font-semibold text-[var(--app-text)]">{t.lyrics.unavailableTitle}</p>
-                  <p className="muted-text mt-1 text-sm leading-6">{t.lyrics.unavailableDescription}</p>
-                </div>
-              )}
+              <LyricsPanel
+                key={viewingSong.id}
+                song={viewingSong}
+                duration={Number(viewingSong.durationSeconds) || 0}
+                currentTime={-1}
+                language={language}
+                compact
+              />
             </section>
           </div>
         </div>

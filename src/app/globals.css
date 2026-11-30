@@ -599,10 +599,6 @@ select {
   padding-bottom: 1.5rem;
 }
 
-/* ─── Lyrics ──────────────────────────────────────── */
-.np-lyrics-section {
-  padding: 1rem 1.25rem 0.5rem;
-}
 .np-info-section-header {
   margin-bottom: 0.65rem;
   padding-bottom: 0.5rem;
@@ -614,16 +610,6 @@ select {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted-text);
-}
-.np-lyrics-text {
-  font-size: 0.85rem;
-  line-height: 1.9;
-  color: var(--app-text);
-  white-space: pre-line;
-  max-height: 220px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148,163,184,0.2) transparent;
 }
 
 /* ─── Stats ───────────────────────────────────────── */
@@ -1880,14 +1866,6 @@ select {
   to {
     transform: translateX(-50%);
   }
-}
-
-.lyrics-panel {
-  color: var(--app-text);
-  background: var(--modal-bg);
-  border: 1px solid var(--border);
-  box-shadow: 0 24px 80px rgba(15, 23, 42, 0.24);
-  backdrop-filter: blur(22px);
 }
 
 .detail-chip {

@@ -44,13 +44,34 @@
 .focus-player-tabs > button { padding: 4px 0 11px; border-bottom: 1px solid transparent; color: #ffffff65; font-size: 12px; transition: color .2s; }
 .focus-player-tabs > button[aria-pressed=true] { color: #fff; border-color: #ffffff90; }
 .focus-lyrics { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.focus-lyrics-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 2px 0 16px; }
+.focus-lyrics-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 2px 0 16px; flex-wrap: wrap; }
 .focus-lyrics-heading > div { display: flex; align-items: baseline; gap: 12px; }
+.focus-lyrics-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .focus-lyrics-heading h2 { font-size: 11px; font-weight: 500; color: #ffffff70; }
 .focus-lyrics-heading a { font-size: 10px; color: #ffffff48; }
 .focus-lyrics-heading a:hover { color: #fff; }
-.focus-pill { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 11px; border: 1px solid #ffffff25; border-radius: 30px; color: #ffffff80; font-size: 10px; }
+.focus-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 12px; border: 1px solid #ffffff25; border-radius: 30px; color: #ffffff80; font-size: 11px; transition: color .2s, background .2s, border-color .2s; }
+.focus-pill:hover { color: #fff; border-color: #ffffff45; }
 .focus-pill[aria-pressed=true] { background: #ffffff12; color: #fff; }
+.focus-lyrics-search { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.focus-lyrics-search input { flex: 1 1 120px; min-width: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid #ffffff22; background: #ffffff0a; color: inherit; font-size: 12px; }
+.focus-lyrics-search input::placeholder { color: #ffffff55; }
+.focus-lyrics--compact { color: var(--app-text); }
+.focus-lyrics--compact .focus-lyrics-heading { padding: 0 0 12px; }
+.focus-lyrics--compact .focus-lyrics-heading h2 { color: var(--muted-text); font-size: 12px; font-weight: 600; }
+.focus-lyrics--compact .focus-lyrics-heading a { color: var(--muted-text); }
+.focus-lyrics--compact .focus-pill { border-color: var(--border); color: var(--muted-text); }
+.focus-lyrics--compact .focus-pill:hover { color: var(--app-text); background: var(--surface-hover); }
+.focus-lyrics--compact .focus-lyrics-search input { border-color: var(--border); background: var(--surface-strong); color: var(--app-text); }
+.focus-lyrics--compact .focus-lyrics-search input::placeholder { color: var(--muted-text); }
+.focus-lyrics--compact .focus-lyrics-scroll { max-height: 260px; mask-image: none; }
+.focus-lyrics--compact .focus-lyrics-lines { padding: 4px 0; }
+.focus-lyrics--compact .focus-lyric-line--static { font-size: 14px; font-weight: 500; line-height: 1.6; letter-spacing: 0; color: var(--app-text); padding: 4px 0; }
+.focus-lyrics--compact .focus-plain-lyrics { font-size: 14px; font-weight: 500; line-height: 1.7; letter-spacing: 0; padding: 4px 0 8px; color: var(--app-text); }
+.focus-lyrics--compact .focus-lyrics-empty { padding: 12px 0; color: var(--muted-text); }
+.focus-lyrics--compact .focus-lyrics-empty h3 { margin: 8px 0 4px; font-size: 15px; letter-spacing: 0; color: var(--app-text); }
+.focus-lyrics--compact .focus-lyrics-empty p { font-size: 12px; color: var(--muted-text); }
+.focus-lyrics--compact .focus-lyrics-caption { color: var(--muted-text); padding-top: 8px; }
 .focus-lyrics-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 6%, #000 92%, transparent); }
 .focus-lyrics-scroll::-webkit-scrollbar { display: none; }
 .focus-lyrics-lines { padding: 22vh 0; }

@@ -2,6 +2,12 @@ import { decodeSongTitle } from './song-title';
 
 const MAX_TEXT = 80000;
 const normalize = value => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const foldAscii = value => normalize(value.normalize('NFD').replace(/\p{M}+/gu, '').replace(/đ/gi, 'd'));
+const PRESENTATION_LABEL = String.raw`official(?:\s+(?:music|lyric))?(?:\s+video)?|official\s+mv|official\s+audio|lyrics?(?:\s+video)?|music\s+video|m\/?v|(?:full\s+)?audio|vietsub(?:\s*\+\s*lyrics?)?|karaoke|performance\s+video|special\s+clip|dance\s+practice|(?:hd|4k)(?:\s+remaster(?:ed)?)?|visualizer|prod\.?\s+by\s+[^()[\]|]+`;
+const BRACKET_LABEL_RE = new RegExp(`\\s*[[(](?:${PRESENTATION_LABEL})[\\])]\\s*`, 'gi');
+const TRAILING_LABEL_RE = new RegExp(`\\s*(?:\\||[-–—])\\s*(?:${PRESENTATION_LABEL})\\s*$`, 'i');
+const UNBRACKETED_MV_RE = /\s+(?:official(?:\s+(?:music|lyric))?(?:\s+video)?|official\s+mv|official\s+audio|m\/v)\s*$/i;
+const QUOTED_MV_RE = /^(.+?)\s+['"‘“「『]([^'"’”」』]{2,})['"’”」』]$/;
 
 function splitFeaturedTitle(title) {
   const match = title.match(/\s+(?:[[(](?:feat(?:uring)?|ft)\.?\s+([^()[\]]+)[\])]|(?:feat(?:uring)?|ft)\.?\s+([^()[\]]+))$/i);
@@ -15,7 +21,12 @@ function artistCredits(artist) {
 function recordingIdentity(title, artist) {
   const recording = splitFeaturedTitle(title);
   const credits = [...artistCredits(artist), ...artistCredits(recording.featured)];
-  return { title: normalize(recording.title), artists: [...new Set(credits.map(normalize))].sort().join('|') };
+  return {
+    title: normalize(recording.title),
+    foldedTitle: foldAscii(recording.title),
+    artists: [...new Set(credits.map(normalize))].sort().join('|'),
+    foldedCredits: [...new Set(credits.map(foldAscii))].sort(),
+  };
 }
 
 export function lyricsSearchParameters(metadata) {
@@ -24,17 +35,34 @@ export function lyricsSearchParameters(metadata) {
 
 export function lyricsMetadata(song, duration = 0) {
   let title = decodeSongTitle(song?.title || '')
-    .replace(/\s*[[(](?:official(?:\s+(?:music|lyric))?(?:\s+video)?|official\s+audio|lyrics?|lyric\s+video|music\s+video|(?:hd|4k)(?:\s+remaster(?:ed)?)?|visualizer)[\])]\s*/gi, ' ')
-    .replace(/\s*(?:\||[-–—])\s*(?:official(?:\s+(?:music|lyric))?(?:\s+video)?|official\s+audio|lyrics?|lyric\s+video|music\s+video|visualizer)\s*$/i, '').trim();
-  let artist = (song?.artist || '').replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim();
+    .replace(/(?:\s+#[\p{L}\p{N}_-]+)+\s*$/gu, '')
+    .replace(BRACKET_LABEL_RE, ' ')
+    .replace(TRAILING_LABEL_RE, '')
+    .replace(UNBRACKETED_MV_RE, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  let artist = (song?.artist || '')
+    .replace(/\s*-\s*Topic$/i, '')
+    .replace(/VEVO$/i, '')
+    .replace(/\s+Official$/i, '')
+    .trim();
   const split = title.match(/^(.+?)\s[-–—]\s(.+)$/);
   if (split) {
-    artist = split[1].trim();
+    artist = split[1].replace(/\s+Official$/i, '').trim();
     title = split[2].trim();
+  } else {
+    const quoted = title.match(QUOTED_MV_RE);
+    const extractedArtist = quoted ? quoted[1].replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim() : '';
+    if (quoted && extractedArtist) {
+      artist = extractedArtist;
+      title = quoted[2].trim();
+    } else {
+      artist = artist.replace(/\s+\/\s+.+$/, '').trim();
+    }
   }
   const recording = splitFeaturedTitle(title);
   if (recording.featured) artist = [...artistCredits(artist), ...artistCredits(recording.featured)].join(', ');
-  return { title: recording.title, artist, duration: Number.isFinite(duration) && duration > 0 ? duration : 0 };
+  return { title: recording.title, artist, duration: Number.isFinite(duration) && duration > 0 ? Math.round(duration) : 0 };
 }
 
 export function parseLrc(value) {
@@ -70,23 +98,40 @@ export function selectLyrics(records, metadata) {
   const empty = { status: 'unavailable', source: null, plainLyrics: '', lines: [] };
   if (!Array.isArray(records)) return empty;
   const expected = recordingIdentity(metadata.title, metadata.artist);
-  const matches = records.slice(0, 100).filter(track => track
-    && typeof track.trackName === 'string' && typeof track.artistName === 'string'
-    && recordingIdentity(track.trackName, track.artistName).title === expected.title
-    && recordingIdentity(track.trackName, track.artistName).artists === expected.artists
-    && [track.plainLyrics, track.syncedLyrics].every(value => value == null || (typeof value === 'string' && value.length <= MAX_TEXT)))
-    .map(track => ({ track, parsed: parseLrc(track.syncedLyrics) }));
+  const expectedFolded = expected.foldedCredits.join('|');
   const durationMatches = track => metadata.duration > 0 && typeof track.duration === 'number'
     && Math.abs(track.duration - metadata.duration) <= 3;
-  matches.sort((a, b) => Number(durationMatches(b.track)) - Number(durationMatches(a.track))
+  const usableSyncDuration = (track, parsed) => durationMatches(track)
+    || (metadata.duration > 0 && parsed.length > 1 && typeof track.duration === 'number'
+      && Math.abs(track.duration - metadata.duration) <= 90);
+  const durationDistance = track => (metadata.duration > 0 && typeof track.duration === 'number'
+    ? Math.abs(track.duration - metadata.duration)
+    : Number.POSITIVE_INFINITY);
+  const matches = records.slice(0, 100).filter(track => {
+    if (!track || typeof track.trackName !== 'string' || typeof track.artistName !== 'string') return false;
+    if (![track.plainLyrics, track.syncedLyrics].every(value => value == null || (typeof value === 'string' && value.length <= MAX_TEXT))) return false;
+    const candidate = recordingIdentity(track.trackName, track.artistName);
+    if (candidate.title !== expected.title && candidate.foldedTitle !== expected.foldedTitle) return false;
+    if (candidate.artists === expected.artists || candidate.foldedCredits.join('|') === expectedFolded) return true;
+    // Allow single-artist channel uploads (e.g. "ROSÉ") to match full collaboration credits when duration aligns.
+    return expected.foldedCredits.length === 1
+      && candidate.foldedCredits.length > 1
+      && candidate.foldedCredits.includes(expected.foldedCredits[0])
+      && durationMatches(track);
+  }).map(track => ({ track, parsed: parseLrc(track.syncedLyrics), exactCredits: recordingIdentity(track.trackName, track.artistName).foldedCredits.length === expected.foldedCredits.length }));
+  matches.sort((a, b) => Number(b.exactCredits) - Number(a.exactCredits)
+    || Number(durationMatches(b.track)) - Number(durationMatches(a.track))
+    || Number(usableSyncDuration(b.track, b.parsed)) - Number(usableSyncDuration(a.track, a.parsed))
+    || durationDistance(a.track) - durationDistance(b.track)
     || b.parsed.length - a.parsed.length
     || (b.track.plainLyrics?.length || 0) - (a.track.plainLyrics?.length || 0));
   const selected = matches[0];
   const track = selected?.track;
   if (!track) return empty;
-  if (track.instrumental === true) return { ...empty, status: 'instrumental', source: 'LRCLIB' };
+  const lrclibId = Number.isInteger(track.id) && track.id > 0 ? track.id : null;
+  if (track.instrumental === true) return { ...empty, status: 'instrumental', source: 'LRCLIB', lrclibId };
   const parsed = selected.parsed;
   const plainLyrics = track.plainLyrics?.trim() || parsed.map(line => line.text).join('\n').trim();
-  const lines = durationMatches(track) ? parsed : [];
-  return { status: lines.length ? 'synced' : plainLyrics ? 'plain' : 'unavailable', source: 'LRCLIB', plainLyrics, lines };
+  const lines = usableSyncDuration(track, parsed) ? parsed : [];
+  return { status: lines.length ? 'synced' : plainLyrics ? 'plain' : 'unavailable', source: 'LRCLIB', plainLyrics, lines, lrclibId };
 }

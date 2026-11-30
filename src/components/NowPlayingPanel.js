@@ -35,7 +35,10 @@ export default function NowPlayingPanel() {
   const hasSong = Boolean(currentSong);
   const isPlaying = playState?.songId === currentSong?.id && Boolean(playState?.isPlaying);
   const currentTime = timing && timing.songId === currentSong?.id ? timing.currentTime : 0;
-  const duration = timing && timing.songId === currentSong?.id ? timing.duration : 0;
+  const duration = timing && timing.songId === currentSong?.id && timing.duration > 0
+    ? timing.duration
+    : Number(currentSong?.durationSeconds) || 0;
+  const lyricsDuration = Number(currentSong?.durationSeconds) || Math.round(duration);
 
   useEffect(() => {
     const onPlayState = event => setPlayState(event.detail);
@@ -156,7 +159,7 @@ export default function NowPlayingPanel() {
           <nav className="focus-player-tabs" aria-label={vi ? 'Nội dung trình phát' : 'Player view'}>
             {tabs.map(([id, label]) => <button type="button" key={id} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
           </nav>
-          {view === 'lyrics' ? <LyricsPanel key={currentSong.id} song={currentSong} duration={duration || 0} currentTime={currentTime || 0} language={language} />
+          {view === 'lyrics' ? <LyricsPanel key={currentSong.id} song={currentSong} duration={lyricsDuration} currentTime={currentTime || 0} language={language} />
             : view === 'info' ? <div className="focus-secondary-scroll"><NowPlayingDetails song={currentSong} language={language} /></div>
             : <div className="focus-secondary-scroll focus-queue"><h2><ListMusic size={21} />{vi ? 'Danh sách đang phát' : 'Play queue'}</h2>
               {(playlist?.length ? playlist : [currentSong]).map((song, index, queue) => (
