@@ -9,6 +9,7 @@ import 'package:bcmusic/app_theme.dart';
 import 'package:bcmusic/discovery.dart';
 import 'package:bcmusic/discovery_screen.dart';
 import 'package:bcmusic/models.dart';
+import 'package:bcmusic/platform_bridge.dart';
 import 'package:bcmusic/player_controls.dart';
 import 'package:bcmusic/track_widgets.dart';
 import 'package:flutter/material.dart';
@@ -82,6 +83,7 @@ class _FakeImageResponse extends Stream<List<int>> implements HttpClientResponse
 }
 
 class _MockDiscoveryRepo implements DiscoveryRepository {
+  Completer<List<DiscoverySong>>? pendingSearch;
   List<DiscoverySong> searchResult = const [
     DiscoverySong(
       id: 'M7lc1UVf-VE',
@@ -95,10 +97,19 @@ class _MockDiscoveryRepo implements DiscoveryRepository {
   Future<List<DiscoverySong>> feed(String query, String order) async => const [];
 
   @override
-  Future<List<DiscoverySong>> search(String query) async => searchResult;
+  Future<List<DiscoverySong>> search(String query) =>
+      pendingSearch != null ? pendingSearch!.future : Future.value(searchResult);
 
   @override
   void dispose() {}
+}
+
+class _ProgressFakePlatform extends FakeMusicPlatform
+    implements PlaybackProgressStream {
+  final progressStream = StreamController<PlaybackProgress>.broadcast(sync: true);
+
+  @override
+  Stream<PlaybackProgress> get progressEvents => progressStream.stream;
 }
 
 void main() {
@@ -209,7 +220,7 @@ void main() {
   testWidgets(
     'SearchScreen rebuilds from DiscoveryController standalone without AppShell ListenableBuilder',
     (tester) async {
-      final repo = _MockDiscoveryRepo();
+      final repo = _MockDiscoveryRepo()..pendingSearch = Completer();
       final discovery = DiscoveryController(repo);
       addTearDown(discovery.dispose);
 
@@ -229,7 +240,13 @@ void main() {
         ),
       );
 
-      await discovery.search('nang tho');
+      await tester.enterText(find.byType(TextField), 'nang tho');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      repo.pendingSearch!.complete(repo.searchResult);
+      await tester.pump();
       await tester.pump();
 
       expect(find.text('Nàng Thơ'), findsOneWidget);
@@ -237,9 +254,9 @@ void main() {
   );
 
   test(
-    'MusicController exposes playbackProgress ValueNotifier synced from LibrarySnapshot',
+    'MusicController exposes playbackProgress ValueNotifier updated without notifying full controller listeners',
     () async {
-      final platform = FakeMusicPlatform()
+      final platform = _ProgressFakePlatform()
         ..state = const LibrarySnapshot(
           playback: PlaybackState(
             trackId: 'youtube_M7lc1UVf-VE',
@@ -251,11 +268,20 @@ void main() {
       final controller = MusicController(platform);
       await controller.initialize();
 
-      final progress = (controller as dynamic).playbackProgress as ValueNotifier<dynamic>;
-      expect((progress.value as dynamic).positionMs, 42000);
-      expect((progress.value as dynamic).durationMs, 180000);
+      expect(controller.playbackProgress.value.positionMs, 42000);
+      expect(controller.playbackProgress.value.durationMs, 180000);
+
+      var fullNotifications = 0;
+      controller.addListener(() => fullNotifications++);
+      platform.progressStream.add(
+        const PlaybackProgress(positionMs: 45000, durationMs: 180000),
+      );
+
+      expect(controller.playbackProgress.value.positionMs, 45000);
+      expect(fullNotifications, 0);
 
       controller.dispose();
+      await platform.progressStream.close();
       await platform.updates.close();
     },
   );

@@ -268,7 +268,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_music, widget.discovery]),
+    listenable: _music,
     builder: (context, _) {
       final account = _music.snapshot.account;
       final platform = _music.platform;
@@ -594,19 +594,23 @@ class _AppShellState extends State<AppShell> {
                           ? Padding(
                               key: const ValueKey('mini-player'),
                               padding: const EdgeInsets.only(bottom: 8),
-                              child: PlayerControls(
-                                controller: _music,
-                                onDownload: _downloadSong,
-                                onAddToPlaylist: _addToPlaylist,
+                              child: RepaintBoundary(
+                                child: PlayerControls(
+                                  controller: _music,
+                                  onDownload: _downloadSong,
+                                  onAddToPlaylist: _addToPlaylist,
+                                ),
                               ),
                             )
                           : const SizedBox.shrink(
                               key: ValueKey('mini-player-empty'),
                             ),
                     ),
-                    GlassNavigationBar(
-                      selectedIndex: _tab,
-                      onDestinationSelected: _select,
+                    RepaintBoundary(
+                      child: GlassNavigationBar(
+                        selectedIndex: _tab,
+                        onDestinationSelected: _select,
+                      ),
                     ),
                   ],
                 ),

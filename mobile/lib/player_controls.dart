@@ -266,10 +266,6 @@ class PlayerControls extends StatelessWidget {
     final light = Theme.of(context).brightness == Brightness.light;
     final track = controller.currentTrack;
     final sourceItem = controller.currentSourceItem;
-    final fraction = playback.durationMs > 0
-        ? (playback.positionMs / playback.durationMs).clamp(0.02, 1.0)
-        : 0.05;
-
     final trackRow = Row(
       children: [
         TrackArtwork(
@@ -295,17 +291,25 @@ class PlayerControls extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              Text(
-                playback.error ??
-                    '${playback.offline ? "Đã tải" : "Trực tuyến"} · ${formatTime(playback.positionMs)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: playback.error == null
-                      ? (light ? palette.muted : const Color(0xffa396b2))
-                      : Theme.of(context).colorScheme.error,
-                ),
+              ValueListenableBuilder<PlaybackProgress>(
+                valueListenable: controller.playbackProgress,
+                builder: (context, progress, _) {
+                  final posMs = progress.positionMs > 0 || playback.positionMs == 0
+                      ? progress.positionMs
+                      : playback.positionMs;
+                  return Text(
+                    playback.error ??
+                        '${playback.offline ? "Đã tải" : "Trực tuyến"} · ${formatTime(posMs)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: playback.error == null
+                          ? (light ? palette.muted : const Color(0xffa396b2))
+                          : Theme.of(context).colorScheme.error,
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -317,23 +321,37 @@ class PlayerControls extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         // Thanh tiến trình 3 màu (.mobile-progress trong index.css)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FractionallySizedBox(
-            widthFactor: fraction,
-            child: Container(
-              height: 2.2,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xff8bc5d5),
-                    Color(0xffc3a2f2),
-                    Color(0xffe0b6d2),
-                  ],
+        ValueListenableBuilder<PlaybackProgress>(
+          valueListenable: controller.playbackProgress,
+          builder: (context, progress, _) {
+            final durMs = progress.durationMs > 0
+                ? progress.durationMs
+                : playback.durationMs;
+            final posMs = progress.positionMs > 0 || playback.positionMs == 0
+                ? progress.positionMs
+                : playback.positionMs;
+            final fraction = durMs > 0
+                ? (posMs / durMs).clamp(0.02, 1.0)
+                : 0.05;
+            return Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: fraction,
+                child: Container(
+                  height: 2.2,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Color(0xff8bc5d5),
+                        Color(0xffc3a2f2),
+                        Color(0xffe0b6d2),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
@@ -641,11 +659,6 @@ class _NowPlayingState extends State<_NowPlaying> {
       final sourceItem = queueIndex != null && queueIndex < queue.length
           ? queue[queueIndex]
           : null;
-      final duration = math.max(1.0, player.durationMs.toDouble());
-      final position = (_drag ?? player.positionMs.toDouble()).clamp(
-        0.0,
-        duration,
-      );
       final preferences = controller.snapshot.preferences;
       final volume = _volume ?? preferences.volume.toDouble();
       final title = track?.title ?? sourceItem?.title ?? 'Đang phát';
@@ -876,8 +889,6 @@ class _NowPlayingState extends State<_NowPlaying> {
                                     title,
                                     artist,
                                     artworkUrl,
-                                    position,
-                                    duration,
                                     volume,
                                     preferences,
                                   ),
@@ -946,8 +957,6 @@ class _NowPlayingState extends State<_NowPlaying> {
     String title,
     String artist,
     String? artworkUrl,
-    double position,
-    double duration,
     double volume,
     AppPreferences preferences,
   ) {
@@ -1048,52 +1057,70 @@ class _NowPlayingState extends State<_NowPlaying> {
         const SizedBox(height: 16),
 
         // .timeline.large
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 4,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-            activeTrackColor: const Color(0xffd4b7ed),
-            inactiveTrackColor: const Color(0x26ffffff),
-            thumbColor: const Color(0xffddd2ef),
-          ),
-          child: Slider(
-            value: position,
-            max: duration,
-            semanticFormatterCallback: (value) => formatTime(value.toInt()),
-            onChanged: player.durationMs > 0
-                ? (value) => setState(() => _drag = value)
-                : null,
-            onChangeEnd: (value) {
-              controller.seek(value.toInt());
-              setState(() => _drag = null);
-            },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                formatTime(position.toInt()),
-                style: const TextStyle(color: Color(0xff9e8fb0), fontSize: 12),
-              ),
-              Text(
-                player.offline ? 'OFFLINE READY' : 'HIGH QUALITY',
-                style: const TextStyle(
-                  color: Color(0xff8e819f),
-                  fontSize: 10,
-                  letterSpacing: 1.3,
-                  fontWeight: FontWeight.w600,
+        ValueListenableBuilder<PlaybackProgress>(
+          valueListenable: controller.playbackProgress,
+          builder: (context, progress, _) {
+            final durMs = progress.durationMs > 0
+                ? progress.durationMs
+                : player.durationMs;
+            final posMs = progress.positionMs > 0 || player.positionMs == 0
+                ? progress.positionMs
+                : player.positionMs;
+            final maxDuration = math.max(1.0, durMs.toDouble());
+            final sliderPos = (_drag ?? posMs.toDouble()).clamp(0.0, maxDuration);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 4,
+                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                    activeTrackColor: const Color(0xffd4b7ed),
+                    inactiveTrackColor: const Color(0x26ffffff),
+                    thumbColor: const Color(0xffddd2ef),
+                  ),
+                  child: Slider(
+                    value: sliderPos,
+                    max: maxDuration,
+                    semanticFormatterCallback: (value) => formatTime(value.toInt()),
+                    onChanged: durMs > 0
+                        ? (value) => setState(() => _drag = value)
+                        : null,
+                    onChangeEnd: (value) {
+                      controller.seek(value.toInt());
+                      setState(() => _drag = null);
+                    },
+                  ),
                 ),
-              ),
-              Text(
-                '-${formatTime((player.durationMs - position.toInt()).clamp(0, player.durationMs))}',
-                style: const TextStyle(color: Color(0xff9e8fb0), fontSize: 12),
-              ),
-            ],
-          ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        formatTime(sliderPos.toInt()),
+                        style: const TextStyle(color: Color(0xff9e8fb0), fontSize: 12),
+                      ),
+                      Text(
+                        player.offline ? 'OFFLINE READY' : 'HIGH QUALITY',
+                        style: const TextStyle(
+                          color: Color(0xff8e819f),
+                          fontSize: 10,
+                          letterSpacing: 1.3,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '-${formatTime((durMs - sliderPos.toInt()).clamp(0, durMs))}',
+                        style: const TextStyle(color: Color(0xff9e8fb0), fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 18),
 
@@ -1112,7 +1139,7 @@ class _NowPlayingState extends State<_NowPlaying> {
               tooltip: 'Lùi 10 giây',
               onPressed: player.durationMs > 0
                   ? () => controller.seek(
-                      math.max(0, player.positionMs - 10000),
+                      math.max(0, controller.playbackProgress.value.positionMs - 10000),
                     )
                   : null,
               icon: const Icon(
@@ -1157,9 +1184,15 @@ class _NowPlayingState extends State<_NowPlaying> {
             IconButton(
               tooltip: 'Tiến 10 giây',
               onPressed: player.durationMs > 0
-                  ? () => controller.seek(
-                      math.min(player.durationMs, player.positionMs + 10000),
-                    )
+                  ? () {
+                      final dur = math.max(
+                        player.durationMs,
+                        controller.playbackProgress.value.durationMs,
+                      );
+                      controller.seek(
+                        math.min(dur, controller.playbackProgress.value.positionMs + 10000),
+                      );
+                    }
                   : null,
               icon: const Icon(
                 Icons.forward_10_rounded,
@@ -1698,12 +1731,16 @@ class _NowPlayingState extends State<_NowPlaying> {
             ),
           )
         else if (_lyrics!.isSynced)
-          Builder(
-            builder: (context) {
+          ValueListenableBuilder<PlaybackProgress>(
+            valueListenable: controller.playbackProgress,
+            builder: (context, progress, _) {
               final lyrics = _lyrics!;
+              final posMs = progress.positionMs > 0 || player.positionMs == 0
+                  ? progress.positionMs
+                  : player.positionMs;
               final activeIdx = activeLyricIndex(
                 lyrics.lines,
-                player.positionMs,
+                posMs,
               );
               if (activeIdx != _lastActiveLyric) {
                 _lastActiveLyric = activeIdx;
@@ -1829,7 +1866,7 @@ class _NowPlayingState extends State<_NowPlaying> {
       showDragHandle: true,
       useSafeArea: true,
       builder: (sheetContext) => ListenableBuilder(
-        listenable: controller,
+        listenable: Listenable.merge([controller, controller.playbackProgress]),
         builder: (context, _) {
           final active = controller.sleepTimerActive;
           final remaining = controller.sleepTimerRemaining;

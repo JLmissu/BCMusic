@@ -28,7 +28,11 @@ class MusicController extends ChangeNotifier {
   MusicController(this.platform);
   final MusicPlatform platform;
   final lightTheme = ValueNotifier<bool>(false);
+  final ValueNotifier<PlaybackProgress> playbackProgress = ValueNotifier(
+    const PlaybackProgress(),
+  );
   StreamSubscription<LibrarySnapshot>? _subscription;
+  StreamSubscription<PlaybackProgress>? _progressSubscription;
   LibrarySnapshot snapshot = const LibrarySnapshot();
   OfflineTrack? preview;
   PlaylistPreview? playlistPreview;
@@ -218,7 +222,11 @@ class MusicController extends ChangeNotifier {
       cancelSleepTimer();
       return true;
     } else {
-      _notify();
+      playbackProgress.value = PlaybackProgress(
+        positionMs: playbackProgress.value.positionMs,
+        durationMs: playbackProgress.value.durationMs,
+        sleepRemainingMs: sleepTimerRemaining?.inMilliseconds,
+      );
       return false;
     }
   }
@@ -253,6 +261,14 @@ class MusicController extends ChangeNotifier {
         _setError(e);
       },
     );
+    if (platform case final PlaybackProgressStream stream) {
+      _progressSubscription = stream.progressEvents.listen(
+        (progress) {
+          if (!_disposed) playbackProgress.value = progress;
+        },
+        onError: (_) {},
+      );
+    }
     try {
       _accept(await platform.getState());
     } catch (e) {
@@ -279,6 +295,11 @@ class MusicController extends ChangeNotifier {
       }
     }
     snapshot = next;
+    playbackProgress.value = PlaybackProgress(
+      positionMs: next.playback.positionMs,
+      durationMs: next.playback.durationMs,
+      sleepRemainingMs: sleepTimerRemaining?.inMilliseconds,
+    );
     final account = next.account;
     final key = account?.id ?? account?.username;
     if (key != _favoriteAccount) {
@@ -1362,6 +1383,8 @@ class MusicController extends ChangeNotifier {
     _sleepTimer?.cancel();
     lyricsRepository.dispose();
     lightTheme.dispose();
+    playbackProgress.dispose();
+    unawaited(_progressSubscription?.cancel());
     unawaited(_subscription?.cancel());
     super.dispose();
   }

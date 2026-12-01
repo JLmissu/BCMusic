@@ -55,7 +55,11 @@ abstract class MusicPlatform {
   Future<void> reorderQueue(int oldIndex, int newIndex);
 }
 
-class AndroidMusicPlatform implements MusicPlatform {
+abstract interface class PlaybackProgressStream {
+  Stream<PlaybackProgress> get progressEvents;
+}
+
+class AndroidMusicPlatform implements MusicPlatform, PlaybackProgressStream {
   static const _methods = MethodChannel('app.bcmusic.personal/methods');
   static const _spectrum = EventChannel('app.bcmusic.personal/spectrum');
   late final Stream<List<double>> spectrum = _spectrum
@@ -137,11 +141,18 @@ class AndroidMusicPlatform implements MusicPlatform {
       _methods.invokeMethod('shareTrack', {'url': url});
 
   static const _events = EventChannel('app.bcmusic.personal/events');
+  static const _progress = EventChannel('app.bcmusic.personal/progress');
 
   @override
   Stream<LibrarySnapshot> get events => _events.receiveBroadcastStream().map(
     (value) =>
         LibrarySnapshot.fromMap(Map<Object?, Object?>.from(value as Map)),
+  );
+
+  @override
+  Stream<PlaybackProgress> get progressEvents => _progress.receiveBroadcastStream().map(
+    (value) =>
+        PlaybackProgress.fromMap(Map<Object?, Object?>.from(value as Map)),
   );
 
   @override

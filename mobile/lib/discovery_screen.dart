@@ -75,21 +75,23 @@ class DiscoveryScreen extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
-    final showForYou = youtubeConnected && controller.forYouSelected;
-    final forYouSections = youtubeForYouSections.isNotEmpty
-        ? youtubeForYouSections
-        : _defaultYouTubeSections;
-    final heroSongs = showForYou
-        ? (forYouSections
-                .where((entry) => entry.section.songs.isNotEmpty)
-                .firstOrNull
-                ?.section
-                .songs ??
-            const <DiscoverySong>[])
-        : controller.sections.first.songs;
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) {
+      final showForYou = youtubeConnected && controller.forYouSelected;
+      final forYouSections = youtubeForYouSections.isNotEmpty
+          ? youtubeForYouSections
+          : _defaultYouTubeSections;
+      final heroSongs = showForYou
+          ? (forYouSections
+                  .where((entry) => entry.section.songs.isNotEmpty)
+                  .firstOrNull
+                  ?.section
+                  .songs ??
+              const <DiscoverySong>[])
+          : controller.sections.first.songs;
 
-    return RefreshIndicator(
+      return RefreshIndicator(
       onRefresh: () => showForYou
           ? (onRefreshYouTubeForYou?.call() ?? Future.value())
           : controller.selectGenre(controller.genreIndex),
@@ -371,7 +373,8 @@ class DiscoveryScreen extends StatelessWidget {
         ],
       ),
     );
-  }
+    },
+  );
 }
 
 class ListeningHero extends StatelessWidget {
@@ -441,9 +444,11 @@ class ListeningHero extends StatelessWidget {
                     ],
                   ),
                   child: discArtwork != null
-                      ? _RotatingCover(
-                          active: isPlaying && motion,
-                          child: ClipOval(child: discArtwork!),
+                      ? RepaintBoundary(
+                          child: _RotatingCover(
+                            active: isPlaying && motion,
+                            child: ClipOval(child: discArtwork!),
+                          ),
                         )
                       : Center(
                           child: Container(
@@ -512,20 +517,22 @@ class ListeningHero extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      StreamBuilder<List<double>>(
-                        stream: motion ? spectrum : null,
-                        builder: (context, snapshot) {
-                          final active =
-                              snapshot.hasData &&
-                              snapshot.data!.any((v) => v > 0.05);
-                          return EqualizerBars(
-                            active: active,
-                            size: 14,
-                            color: light
-                                ? palette.action
-                                : const Color(0xffc5b3e9),
-                          );
-                        },
+                      RepaintBoundary(
+                        child: StreamBuilder<List<double>>(
+                          stream: motion ? spectrum : null,
+                          builder: (context, snapshot) {
+                            final active =
+                                snapshot.hasData &&
+                                snapshot.data!.any((v) => v > 0.05);
+                            return EqualizerBars(
+                              active: active,
+                              size: 14,
+                              color: light
+                                  ? palette.action
+                                  : const Color(0xffc5b3e9),
+                            );
+                          },
+                        ),
                       ),
                     ],
                   ),
@@ -1148,8 +1155,10 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final query = _input.text.trim();
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) {
+      final query = _input.text.trim();
     final normalized = query.toLowerCase();
     final showSuggestions = query.isEmpty || query != controller.query;
     final localMatches = showSuggestions && query.isNotEmpty
@@ -1557,7 +1566,8 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       ],
     );
-  }
+    },
+  );
 }
 
 class _SparkleStarPainter extends CustomPainter {

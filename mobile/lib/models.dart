@@ -216,6 +216,33 @@ class PlaybackState {
   );
 }
 
+class PlaybackProgress {
+  const PlaybackProgress({
+    this.positionMs = 0,
+    this.durationMs = 0,
+    this.sleepRemainingMs,
+  });
+
+  final int positionMs, durationMs;
+  final int? sleepRemainingMs;
+
+  factory PlaybackProgress.fromMap(Map<Object?, Object?> map) => PlaybackProgress(
+    positionMs: ((map['positionMs'] as num?)?.toInt() ?? 0).clamp(0, 1 << 53),
+    durationMs: ((map['durationMs'] as num?)?.toInt() ?? 0).clamp(0, 1 << 53),
+    sleepRemainingMs: (map['sleepRemainingMs'] as num?)?.toInt(),
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlaybackProgress &&
+      other.positionMs == positionMs &&
+      other.durationMs == durationMs &&
+      other.sleepRemainingMs == sleepRemainingMs;
+
+  @override
+  int get hashCode => Object.hash(positionMs, durationMs, sleepRemainingMs);
+}
+
 class PlaybackQueueItem {
   const PlaybackQueueItem({
     required this.url,
