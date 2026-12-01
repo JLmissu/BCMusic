@@ -42,7 +42,7 @@ BCMusic là ứng dụng web nghe nhạc từ YouTube và SoundCloud. Người d
 ## Cài đặt
 
 ```bash
-git clone https://github.com/1250080247-cloud/BCMusic.git
+git clone https://github.com/JLmissu/BCMusic.git
 cd BCMusic
 npm ci --ignore-scripts
 ```

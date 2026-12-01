@@ -61,7 +61,7 @@ void main() {
     test('update check reads the latest GitHub release of the BCMusic repo', () {
       expect(
         BCMusicConfig.latestReleaseUri.toString(),
-        'https://api.github.com/repos/1250080247-cloud/BCMusic/releases/latest',
+        'https://api.github.com/repos/JLmissu/BCMusic/releases/latest',
       );
       expect(
         BCMusicConfig.userAgent,

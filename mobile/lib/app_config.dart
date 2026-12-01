@@ -19,7 +19,7 @@ class BCMusicConfig {
   /// tag dạng vX.Y.Z và file .apk đính kèm.
   static const String releaseRepo = String.fromEnvironment(
     'BCMUSIC_RELEASE_REPO',
-    defaultValue: '1250080247-cloud/BCMusic',
+    defaultValue: 'JLmissu/BCMusic',
   );
 
   static const String userAgent = 'BCMusic/$appVersion (Android)';

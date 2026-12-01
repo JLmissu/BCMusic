@@ -10,10 +10,10 @@ const _githubReleaseV130 = r'''
 {"tag_name":"v1.3.0","target_commitish":"main","name":"BCMusic 1.3.0",
 "body":"Fix web preview, fix nav overflow","draft":false,"prerelease":false,
 "published_at":"2026-11-13T08:31:43Z",
-"html_url":"https://github.com/1250080247-cloud/BCMusic/releases/tag/v1.3.0",
+"html_url":"https://github.com/JLmissu/BCMusic/releases/tag/v1.3.0",
 "assets":[{"name":"bcmusic-v1.3.0-arm64.apk","state":"uploaded",
 "content_type":"application/vnd.android.package-archive","size":20787204,
-"browser_download_url":"https://github.com/1250080247-cloud/BCMusic/releases/download/v1.3.0/bcmusic-v1.3.0-arm64.apk"}]}
+"browser_download_url":"https://github.com/JLmissu/BCMusic/releases/download/v1.3.0/bcmusic-v1.3.0-arm64.apk"}]}
 ''';
 
 Map<String, dynamic> _release({
@@ -29,14 +29,14 @@ Map<String, dynamic> _release({
   'prerelease': prerelease,
   'body': body,
   'published_at': publishedAt,
-  'html_url': 'https://github.com/1250080247-cloud/BCMusic/releases/tag/$tag',
+  'html_url': 'https://github.com/JLmissu/BCMusic/releases/tag/$tag',
   'assets': assets,
 };
 
 Map<String, dynamic> _apk(String name) => {
   'name': name,
   'browser_download_url':
-      'https://github.com/1250080247-cloud/BCMusic/releases/download/v1.3.1/$name',
+      'https://github.com/JLmissu/BCMusic/releases/download/v1.3.1/$name',
 };
 
 void main() {
@@ -70,7 +70,7 @@ void main() {
       expect(update.changelog, 'Fix web preview, fix nav overflow');
       expect(
         update.downloadUrl,
-        'https://github.com/1250080247-cloud/BCMusic/releases/download/v1.3.0/bcmusic-v1.3.0-arm64.apk',
+        'https://github.com/JLmissu/BCMusic/releases/download/v1.3.0/bcmusic-v1.3.0-arm64.apk',
       );
 
       expect(parseLatestRelease(json, currentVersion: '1.3.0'), isNull);
@@ -87,7 +87,7 @@ void main() {
       expect(update.changelog, 'Sửa lỗi kiểm tra cập nhật.');
       expect(
         update.downloadUrl,
-        'https://github.com/1250080247-cloud/BCMusic/releases/download/v1.3.1/bcmusic-v1.3.1-arm64.apk',
+        'https://github.com/JLmissu/BCMusic/releases/download/v1.3.1/bcmusic-v1.3.1-arm64.apk',
       );
     });
 
@@ -179,7 +179,7 @@ void main() {
       );
       expect(
         releasePage!.downloadUrl,
-        'https://github.com/1250080247-cloud/BCMusic/releases/tag/v1.3.1',
+        'https://github.com/JLmissu/BCMusic/releases/tag/v1.3.1',
       );
     });
 
