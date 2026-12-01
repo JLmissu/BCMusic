@@ -1136,10 +1136,12 @@ class _SearchScreenState extends State<SearchScreen> {
             color: palette.text,
             size: 20,
           ),
-          onTap: () {
-            FocusScope.of(context).unfocus();
-            widget.onPlayLocal?.call(track);
-          },
+          onTap: track.isReady && widget.onPlayLocal != null
+              ? () {
+                  FocusScope.of(context).unfocus();
+                  widget.onPlayLocal!(track);
+                }
+              : null,
         ),
       ),
     );

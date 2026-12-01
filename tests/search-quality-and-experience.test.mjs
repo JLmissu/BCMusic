@@ -399,3 +399,61 @@ test('SearchView exposes sort/filter controls and syncs order and filter with /a
   assert.ok(viewPushed.some(url => url.includes('filter=remix') && url.includes('order=viewCount')));
   viewHarness.unmount();
 });
+
+test('normalizeSearchTrack resists ReDoS on repeated tokens and matches Android parser parity on glued variants, Vietsub combos, and dash separators', async () => {
+  const { normalizeSearchTrack } = await loadModule('src/lib/track-metadata.js');
+
+  const startMs = performance.now();
+
+  const repeatedBracket = `Song (${'Official MV '.repeat(25)}Edit)`;
+  const bracketParsed = normalizeSearchTrack({ title: repeatedBracket, artist: 'Artist' });
+  assert.equal(bracketParsed.title, repeatedBracket);
+  assert.equal(bracketParsed.artist, 'Artist');
+
+  const repeatedPiped = `Song | ${'Official MV '.repeat(25)}Edit`;
+  const pipedParsed = normalizeSearchTrack({ title: repeatedPiped, artist: 'Artist' });
+  assert.equal(pipedParsed.title, 'Song');
+  assert.equal(pipedParsed.artist, `${'Official MV '.repeat(25)}Edit`);
+
+  const repeatedVariantSuffix = `${'remix '.repeat(30)}mix`;
+  const variantParsed = normalizeSearchTrack({ title: `Artist - ${repeatedVariantSuffix}`, artist: 'Channel' });
+  assert.equal(variantParsed.title, repeatedVariantSuffix);
+  assert.equal(variantParsed.artist, 'Artist');
+
+  const elapsedMs = performance.now() - startMs;
+  assert.ok(elapsedMs < 50, `Expected linear-time parsing under 50ms, took ${elapsedMs.toFixed(2)}ms`);
+
+  const gluedVariant = normalizeSearchTrack({ title: 'Artist - remixlofi', artist: 'Channel' });
+  assert.equal(gluedVariant.title, 'remixlofi');
+  assert.equal(gluedVariant.artist, 'Artist');
+
+  const multiDashVariant = normalizeSearchTrack({ title: 'Artist - Song - Lofi Remix', artist: 'Channel' });
+  assert.equal(multiDashVariant.title, 'Song - Lofi Remix');
+  assert.equal(multiDashVariant.artist, 'Artist');
+
+  const vietsubLyricVideo = normalizeSearchTrack({ title: 'Nàng Thơ (Vietsub + Lyric Video)', artist: 'Hoàng Dũng' });
+  assert.equal(vietsubLyricVideo.title, 'Nàng Thơ');
+  assert.equal(vietsubLyricVideo.artist, 'Hoàng Dũng');
+
+  const vietsubLyric = normalizeSearchTrack({ title: 'Nàng Thơ (Vietsub + Lyric)', artist: 'Hoàng Dũng' });
+  assert.equal(vietsubLyric.title, 'Nàng Thơ');
+
+  const vietsubPiped = normalizeSearchTrack({ title: 'Nàng Thơ | Vietsub + Lyric Video', artist: 'Hoàng Dũng' });
+  assert.equal(vietsubPiped.title, 'Nàng Thơ');
+
+  const unofficialMv = normalizeSearchTrack({ title: 'Unofficial MV', artist: 'Indie Band' });
+  assert.equal(unofficialMv.title, 'Unofficial MV');
+  assert.equal(unofficialMv.artist, 'Indie Band');
+
+  const reprod = normalizeSearchTrack({ title: 'Reprod. by Metro', artist: 'Indie Band' });
+  assert.equal(reprod.title, 'Reprod. by Metro');
+  assert.equal(reprod.artist, 'Indie Band');
+
+  const enDash = normalizeSearchTrack({ title: 'Song \u2013 (Official MV)', artist: 'Artist' });
+  assert.equal(enDash.title, 'Song');
+  assert.equal(enDash.artist, 'Artist');
+
+  const emDash = normalizeSearchTrack({ title: 'Song \u2014 (Official MV)', artist: 'Artist' });
+  assert.equal(emDash.title, 'Song');
+  assert.equal(emDash.artist, 'Artist');
+});

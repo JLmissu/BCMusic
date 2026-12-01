@@ -117,4 +117,33 @@ class TrackTitleParserTest {
         assertEquals("remixlofi", gluedVariant.title)
         assertEquals("Artist", gluedVariant.artist)
     }
+
+    @Test
+    fun stripsVietsubLyricCombosAndEnEmDashesWithoutCorruptingPrefixWords() {
+        val vietsubLyricVideo = TrackTitleParser.parse("Nàng Thơ (Vietsub + Lyric Video)", "Hoàng Dũng")
+        assertEquals("Nàng Thơ", vietsubLyricVideo.title)
+        assertEquals("Hoàng Dũng", vietsubLyricVideo.artist)
+
+        val vietsubLyric = TrackTitleParser.parse("Nàng Thơ (Vietsub + Lyric)", "Hoàng Dũng")
+        assertEquals("Nàng Thơ", vietsubLyric.title)
+
+        val vietsubPiped = TrackTitleParser.parse("Nàng Thơ | Vietsub + Lyric Video", "Hoàng Dũng")
+        assertEquals("Nàng Thơ", vietsubPiped.title)
+
+        val unofficialMv = TrackTitleParser.parse("Unofficial MV", "Indie Band")
+        assertEquals("Unofficial MV", unofficialMv.title)
+        assertEquals("Indie Band", unofficialMv.artist)
+
+        val reprod = TrackTitleParser.parse("Reprod. by Metro", "Indie Band")
+        assertEquals("Reprod. by Metro", reprod.title)
+        assertEquals("Indie Band", reprod.artist)
+
+        val enDash = TrackTitleParser.parse("Song \u2013 (Official MV)", "Artist")
+        assertEquals("Song", enDash.title)
+        assertEquals("Artist", enDash.artist)
+
+        val emDash = TrackTitleParser.parse("Song \u2014 (Official MV)", "Artist")
+        assertEquals("Song", emDash.title)
+        assertEquals("Artist", emDash.artist)
+    }
 }

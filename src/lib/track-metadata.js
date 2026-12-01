@@ -15,7 +15,7 @@ const PRESENTATION_KEYWORD_PATTERN = [
   'audio',
   'visualizer',
   'teaser',
-  'vietsub(?:\\s*[+&\\/]\\s*lyric(?:s)?)?',
+  'vietsub',
   'engsub',
   'full\\s+hd',
   '4k',
@@ -26,28 +26,22 @@ const PRESENTATION_KEYWORD_PATTERN = [
 ].join('|');
 
 const VARIANT_GUARD_REGEX = /(?<![\p{L}\p{N}])(?:remix|lofi|lo-fi|acoustic|live|cover|instrumental|karaoke|sped[\s-]+up|slowed|reverb|nightcore|mashup|vinahouse|non[\s-]?stop|edm|house|piano|guitar|violin|beat|8d|unplugged|demo|session)(?![\p{L}\p{N}])/iu;
-const PURE_VARIANT_REGEX = new RegExp(
-  `^(?:(?:lofi|lo-fi|acoustic|live|cover|instrumental|karaoke|sped[\\s-]+up|slowed|reverb|nightcore|mashup|vinahouse|non[\\s-]?stop|edm|house|piano|guitar|violin|beat|8d(?:\\s+audio)?|remix|unplugged|demo|explicit|clean|version|ver\\.?)(?:\\s*[+&\\/,-]?\\s*|\\s+))+$`,
-  'iu'
-);
+const PURE_VARIANT_KEYWORD_STICKY =
+  /(?:lofi|lo-fi|acoustic|live|cover|instrumental|karaoke|sped[\s-]+up|slowed|reverb|nightcore|mashup|vinahouse|non[\s-]?stop|edm|house|piano|guitar|violin|beat|8d(?:\s+audio)?|remix|unplugged|demo|explicit|clean|version|ver\.?)/iyu;
+const VARIANT_SEPARATOR_STICKY = /(?:\s+(?:[-+&/,]\s*)?|[-+&/,]\s*)/yu;
 
 const BRACKETED_PRESENTATION_REGEX = new RegExp(
   `\\s*(?:\\(([^()]*)\\)|\\[([^\\[\\]]*)\\]|【([^【】]*)】)`,
   'gu'
 );
-const EXACT_PRESENTATION_CONTENT_REGEX = new RegExp(
-  `^(?:${PRESENTATION_KEYWORD_PATTERN})(?:\\s*[-–—|•·+&\\/,]?\\s*(?:${PRESENTATION_KEYWORD_PATTERN}))*$`,
-  'iu'
-);
+const PRESENTATION_KEYWORD_STICKY = new RegExp(`(?:${PRESENTATION_KEYWORD_PATTERN})`, 'iyu');
+const PRESENTATION_SEPARATOR_STICKY = /(?:\s+(?:[-–—|•·+&/,]\s*)?|[-–—|•·+&/,]\s*)/yu;
+const PIPED_PRESENTATION_SEPARATOR_STICKY = /(?:\s+(?:[-–—+&/,]\s*)?|[-–—+&/,]\s*)/yu;
 const PROD_BRACKET_CONTENT_REGEX = /^prod(?:\.|\s+by)\s+.+$/iu;
 
 const TRAILING_HASHTAG_REGEX = /(?:\s+#(?!\d+(?:\s|$))[\p{L}\p{N}_-]+)+$/iu;
-const TRAILING_PROD_REGEX = /(?:\s*[|•·\-–—]?\s*|\s+)prod(?:\.|\s+by)\s+[^()[\]|]+$/iu;
-const TRAILING_PIPED_PRESENTATION_REGEX = new RegExp(
-  `\\s*\\|\\s*(?:${PRESENTATION_KEYWORD_PATTERN})(?:\\s*[-–—+&\\/,]?\\s*(?:${PRESENTATION_KEYWORD_PATTERN}))*\\s*$`,
-  'iu'
-);
-const TRAILING_UNBRACKETED_PRESENTATION_REGEX = /(?:\s*[•·]?\s*|\s+)(?:official\s+(?:music\s+video|video|audio|mv|m\/v|lyric(?:s)?(?:\s+video)?|visualizer)|music\s+video|lyric(?:s)?\s+video|video\s+lyric(?:s)?|full\s+mv|m\/v)\s*$/iu;
+const TRAILING_PROD_REGEX = /(?:\s*[|•·\-–—]\s*|\s+)prod(?:\.|\s+by)\s+[^()[\]|]+$/iu;
+const TRAILING_UNBRACKETED_PRESENTATION_REGEX = /(?:\s*[•·]\s*|\s+)(?:official\s+(?:music\s+video|video|audio|mv|m\/v|lyric(?:s)?(?:\s+video)?|visualizer)|music\s+video|lyric(?:s)?\s+video|video\s+lyric(?:s)?|full\s+mv|m\/v)\s*$/iu;
 
 const KPOP_QUOTED_REGEX = /^(.+?)\s+['‘“"]([^'’”"]+)['’”"]$/u;
 const KPOP_PREFIX_HINT_REGEX = /(?:\([^)]+\)\s*$|[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u3040-\u30FF\u4E00-\u9FFF])/u;
@@ -186,10 +180,48 @@ function matchesChannel(side, channelAliases) {
   return false;
 }
 
+// Sticky token+separator scanning avoids catastrophic backtracking on repeated tokens.
+function matchesSeparatedSequence(text, keywordRegex, separatorRegex) {
+  if (!text) return false;
+  keywordRegex.lastIndex = 0;
+  const first = keywordRegex.exec(text);
+  if (!first) return false;
+
+  let pos = keywordRegex.lastIndex;
+  while (pos < text.length) {
+    separatorRegex.lastIndex = pos;
+    const sep = separatorRegex.exec(text);
+    if (!sep || sep[0].length === 0) return false;
+
+    keywordRegex.lastIndex = separatorRegex.lastIndex;
+    const next = keywordRegex.exec(text);
+    if (!next) return false;
+    pos = keywordRegex.lastIndex;
+  }
+  return pos === text.length;
+}
+
+function isPureVariant(foldedTextValue) {
+  return matchesSeparatedSequence(foldedTextValue, PURE_VARIANT_KEYWORD_STICKY, VARIANT_SEPARATOR_STICKY);
+}
+
+function stripTrailingPipedPresentation(text) {
+  const pipeIndex = text.lastIndexOf('|');
+  if (pipeIndex < 0) return text;
+  const tail = text.slice(pipeIndex + 1).trim();
+  if (!matchesSeparatedSequence(tail, PRESENTATION_KEYWORD_STICKY, PIPED_PRESENTATION_SEPARATOR_STICKY)) {
+    return text;
+  }
+  return text.slice(0, pipeIndex).replace(/\s+$/, '');
+}
+
 function isPresentationLabel(text) {
   const folded = foldText(text);
   if (!folded || VARIANT_GUARD_REGEX.test(folded)) return false;
-  return EXACT_PRESENTATION_CONTENT_REGEX.test(folded) || PROD_BRACKET_CONTENT_REGEX.test(folded);
+  return (
+    matchesSeparatedSequence(folded, PRESENTATION_KEYWORD_STICKY, PRESENTATION_SEPARATOR_STICKY) ||
+    PROD_BRACKET_CONTENT_REGEX.test(folded)
+  );
 }
 
 function stripPresentationNoise(text) {
@@ -197,16 +229,14 @@ function stripPresentationNoise(text) {
   let previous;
   do {
     previous = result;
-    result = result
-      .replace(TRAILING_HASHTAG_REGEX, '')
-      .replace(TRAILING_PIPED_PRESENTATION_REGEX, '')
+    result = stripTrailingPipedPresentation(result.replace(TRAILING_HASHTAG_REGEX, ''))
       .replace(TRAILING_PROD_REGEX, '')
       .replace(TRAILING_UNBRACKETED_PRESENTATION_REGEX, '')
       .replace(BRACKETED_PRESENTATION_REGEX, (match, p1, p2, p3) => {
         const inner = p1 ?? p2 ?? p3 ?? '';
         return isPresentationLabel(inner) ? '' : match;
       })
-      .replace(/\s*[|•·-]\s*$/g, '');
+      .replace(/\s*[|•·\-–—]\s*$/g, '');
     result = collapseSpaces(result);
   } while (result !== previous);
   return result;
@@ -255,7 +285,7 @@ function splitTitleAndArtist(workingTitle, cleanedChannel, channelAliases) {
     const cleanPrefix = prefix.trim();
     const cleanQuoted = quoted.trim();
     const hasDashOrPipe = /\s+[-–—]\s+|\|/.test(cleanPrefix);
-    const isVariantQuote = PURE_VARIANT_REGEX.test(foldText(cleanQuoted));
+    const isVariantQuote = isPureVariant(foldText(cleanQuoted));
     const hasKpopHint = KPOP_PREFIX_HINT_REGEX.test(cleanPrefix) || matchesChannel(cleanPrefix, channelAliases);
     if (!hasDashOrPipe && !isVariantQuote && hasKpopHint) {
       return { title: cleanQuoted, artist: cleanPrefix };
@@ -267,7 +297,7 @@ function splitTitleAndArtist(workingTitle, cleanedChannel, channelAliases) {
     const lastPart = dashParts[dashParts.length - 1];
     let left;
     let right;
-    if (dashParts.length > 2 && PURE_VARIANT_REGEX.test(foldText(lastPart))) {
+    if (dashParts.length > 2 && isPureVariant(foldText(lastPart))) {
       left = dashParts[0];
       right = dashParts.slice(1).join(' - ');
     } else if (dashParts.length > 2 && matchesChannel(lastPart, channelAliases) && !matchesChannel(dashParts[0], channelAliases)) {
@@ -278,7 +308,7 @@ function splitTitleAndArtist(workingTitle, cleanedChannel, channelAliases) {
       right = dashParts.slice(1).join(' - ');
     }
 
-    if (!PURE_VARIANT_REGEX.test(foldText(right))) {
+    if (!isPureVariant(foldText(right))) {
       const leftMatches = matchesChannel(left, channelAliases);
       const rightMatches = matchesChannel(right, channelAliases);
       if (leftMatches) return { artist: left, title: right };
@@ -292,7 +322,7 @@ function splitTitleAndArtist(workingTitle, cleanedChannel, channelAliases) {
     if (pipeParts.length === 2) {
       const [left, right] = pipeParts;
       const rightFolded = foldText(right);
-      if (!left.includes('-') && !isPresentationLabel(right) && !PURE_VARIANT_REGEX.test(rightFolded)) {
+      if (!left.includes('-') && !isPresentationLabel(right) && !isPureVariant(rightFolded)) {
         if (matchesChannel(left, channelAliases) && !matchesChannel(right, channelAliases)) {
           return { artist: left, title: right };
         }

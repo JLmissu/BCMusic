@@ -43,7 +43,7 @@ internal object TrackTitleParser {
         """audio""",
         """visualizer""",
         """teaser""",
-        """vietsub(?:\s*+[+&/]\s*+lyric(?:s)?)?""",
+        """vietsub""",
         """engsub""",
         """full\s++hd""",
         """4k""",
@@ -84,7 +84,7 @@ internal object TrackTitleParser {
         RegexOption.IGNORE_CASE,
     )
     private val TRAILING_PROD_REGEX = Regex(
-        """(?:\s*[|\u2022\u00B7\-\u2013\u2014]?\s*|\s+)prod(?:\.|\s+by)\s+[^()\[\]|]+$""",
+        """(?:\s*[|\u2022\u00B7\-\u2013\u2014]\s*|\s+)prod(?:\.|\s+by)\s+[^()\[\]|]+$""",
         RegexOption.IGNORE_CASE,
     )
     private val TRAILING_PIPED_PRESENTATION_REGEX = Regex(
@@ -92,10 +92,10 @@ internal object TrackTitleParser {
         RegexOption.IGNORE_CASE,
     )
     private val TRAILING_UNBRACKETED_PRESENTATION_REGEX = Regex(
-        """(?:\s*[\u2022\u00B7]?\s*|\s+)(?:official\s+(?:music\s+video|video|audio|mv|m/v|lyric(?:s)?(?:\s+video)?|visualizer)|music\s+video|lyric(?:s)?\s+video|video\s+lyric(?:s)?|full\s+mv|m/v)\s*$""",
+        """(?:\s*[\u2022\u00B7]\s*|\s+)(?:official\s+(?:music\s+video|video|audio|mv|m/v|lyric(?:s)?(?:\s+video)?|visualizer)|music\s+video|lyric(?:s)?\s+video|video\s+lyric(?:s)?|full\s+mv|m/v)\s*$""",
         RegexOption.IGNORE_CASE,
     )
-    private val TRAILING_SEPARATOR_REGEX = Regex("""\s*[|\u2022\u00B7-]\s*$""")
+    private val TRAILING_SEPARATOR_REGEX = Regex("""\s*[|\u2022\u00B7\-\u2013\u2014]\s*$""")
 
     private val KPOP_QUOTED_REGEX = Regex("""^(.+?)\s+['\u2018\u201C"]([^'\u2019\u201D"]+)['\u2019\u201D"]$""")
     private val KPOP_PREFIX_HINT_REGEX = Regex(
