@@ -6,6 +6,18 @@ import 'package:flutter/services.dart';
 import 'app_config.dart';
 import 'platform_io.dart';
 
+String? _normalizePageToken(Object? value) {
+  if (value is! String) return null;
+  final token = value.trim();
+  return token.isEmpty ? null : token;
+}
+
+class SearchPage {
+  const SearchPage({required this.items, this.nextPageToken});
+  final List<DiscoverySong> items;
+  final String? nextPageToken;
+}
+
 class DiscoverySong {
   const DiscoverySong({
     required this.id,
@@ -13,18 +25,20 @@ class DiscoverySong {
     required this.artist,
     this.durationMs = 0,
     this.viewCount = 0,
+    this.rawTitle = '',
+    this.channelTitle = '',
   });
-  final String id, title, artist;
+  final String id, title, artist, rawTitle, channelTitle;
   final int durationMs, viewCount;
   String get sourceUrl => 'https://www.youtube.com/watch?v=$id';
   String get thumbnail => 'https://i.ytimg.com/vi/$id/hqdefault.jpg';
 
-  static List<DiscoverySong> parseItems(Map<String, dynamic> response) {
+  static SearchPage parsePage(Map<String, dynamic> response) {
     final items = response['items'];
     if (items is! List) {
       throw const DiscoveryFailure('Dữ liệu nhạc chưa đọc được. Hãy thử lại.');
     }
-    return items
+    final songs = items
         .take(50)
         .whereType<Map>()
         .where(
@@ -39,10 +53,19 @@ class DiscoverySong {
             artist: _decode(row['artist'], ''),
             durationMs: _number(row['durationSeconds']) * 1000,
             viewCount: _number(row['viewCount']),
+            rawTitle: _decode(row['rawTitle'], ''),
+            channelTitle: _decode(row['channelTitle'], ''),
           ),
         )
         .toList(growable: false);
+    return SearchPage(
+      items: songs,
+      nextPageToken: _normalizePageToken(response['nextPageToken']),
+    );
   }
+
+  static List<DiscoverySong> parseItems(Map<String, dynamic> response) =>
+      parsePage(response).items;
 
   static int _number(Object? value) =>
       (value is num ? value.toInt() : int.tryParse('$value') ?? 0).clamp(
@@ -96,8 +119,17 @@ abstract interface class SearchSuggestions {
   Future<List<String>> suggestions(String query);
 }
 
+abstract interface class PaginatedDiscoverySearch {
+  Future<SearchPage> searchPage(
+    String query, {
+    String order = 'relevance',
+    String filter = 'all',
+    String pageToken = '',
+  });
+}
+
 class WebsiteDiscoveryRepository
-    implements DiscoveryRepository, SearchSuggestions {
+    implements DiscoveryRepository, SearchSuggestions, PaginatedDiscoverySearch {
   WebsiteDiscoveryRepository({String? host})
       : host = host ?? BCMusicConfig.websiteHost;
 
@@ -105,15 +137,32 @@ class WebsiteDiscoveryRepository
 
   final String host;
   final _client = JsonClient(const Duration(seconds: 15));
-  final _cache = <String, (DateTime, List<DiscoverySong>)>{};
-  final _pending = <String, Future<List<DiscoverySong>>>{};
+  final _cache = <String, (DateTime, SearchPage)>{};
+  final _pending = <String, Future<SearchPage>>{};
 
   @override
-  Future<List<DiscoverySong>> feed(String query, String order) =>
-      _cached('explore', {'q': query, 'order': order});
+  Future<List<DiscoverySong>> feed(String query, String order) async =>
+      (await _cached('explore', {'q': query, 'order': order})).items;
   @override
-  Future<List<DiscoverySong>> search(String query) =>
-      _cached('search', {'q': query, 'maxResults': '20'});
+  Future<List<DiscoverySong>> search(String query) async =>
+      (await searchPage(query)).items;
+
+  @override
+  Future<SearchPage> searchPage(
+    String query, {
+    String order = 'relevance',
+    String filter = 'all',
+    String pageToken = '',
+  }) {
+    final token = _normalizePageToken(pageToken);
+    return _cached('search', {
+      'q': query,
+      'maxResults': '20',
+      'order': order,
+      'filter': filter,
+      'pageToken': ?token,
+    });
+  }
 
   @override
   Future<List<String>> suggestions(String query) async {
@@ -133,7 +182,7 @@ class WebsiteDiscoveryRepository
         : [];
   }
 
-  Future<List<DiscoverySong>> _cached(
+  Future<SearchPage> _cached(
     String endpoint,
     Map<String, String> parameters,
   ) async {
@@ -149,13 +198,13 @@ class WebsiteDiscoveryRepository
       return cached.$2;
     }
     if (_pending[key] case final request?) return request;
-    final future = _request(uri).then(DiscoverySong.parseItems);
+    final future = _request(uri).then(DiscoverySong.parsePage);
     _pending[key] = future;
     try {
-      final songs = await future;
+      final page = await future;
       if (_cache.length >= 30) _cache.remove(_cache.keys.first);
-      _cache[key] = (DateTime.now(), songs);
-      return songs;
+      _cache[key] = (DateTime.now(), page);
+      return page;
     } finally {
       _pending.remove(key);
     }
@@ -227,9 +276,15 @@ class DiscoveryController extends ChangeNotifier {
   List<FeedSection> sections = List.generate(3, (_) => const FeedSection());
   List<DiscoverySong> searchResults = [];
   String query = '';
+  String searchOrder = 'relevance';
+  String searchFilter = 'all';
+  String? searchNextPageToken;
   String? searchError;
-  bool searching = false, _disposed = false;
+  bool searching = false, loadingMoreSearch = false, _disposed = false;
   int _feedRequest = 0, _searchRequest = 0;
+
+  bool get hasMoreSearchResults =>
+      _normalizePageToken(searchNextPageToken) != null;
 
   void selectForYou() {
     if (forYouSelected) return;
@@ -271,17 +326,77 @@ class DiscoveryController extends ChangeNotifier {
     if (request == _feedRequest) _notify();
   }
 
-  Future<void> search(String input) async {
-    final request = ++_searchRequest;
-    query = input.trim().substring(0, input.trim().length.clamp(0, 200));
+  void clearSearch() {
+    if (_disposed) return;
+    ++_searchRequest;
+    query = '';
     searchError = null;
     searchResults = [];
-    searching = query.isNotEmpty;
+    searchNextPageToken = null;
+    loadingMoreSearch = false;
+    searching = false;
     _notify();
-    if (query.isEmpty) return;
+  }
+
+  Future<void> setSearchOrder(String order) => _updateSearchOption(
+    changed: order.isNotEmpty && order != searchOrder,
+    apply: () => searchOrder = order,
+  );
+
+  Future<void> setSearchFilter(String filter) => _updateSearchOption(
+    changed: filter.isNotEmpty && filter != searchFilter,
+    apply: () => searchFilter = filter,
+  );
+
+  Future<void> _updateSearchOption({
+    required bool changed,
+    required VoidCallback apply,
+  }) async {
+    if (_disposed || !changed) return;
+    apply();
+    if (query.isNotEmpty) {
+      await search(query);
+    } else {
+      _notify();
+    }
+  }
+
+  Future<void> search(String input, {String? order, String? filter}) async {
+    if (_disposed) return;
+    if (order != null && order.isNotEmpty) searchOrder = order;
+    if (filter != null && filter.isNotEmpty) searchFilter = filter;
+    final trimmed = input.trim();
+    final nextQuery = trimmed.substring(0, trimmed.length.clamp(0, 200));
+    if (nextQuery.isEmpty) {
+      clearSearch();
+      return;
+    }
+    final request = ++_searchRequest;
+    query = nextQuery;
+    searchError = null;
+    searchResults = [];
+    searchNextPageToken = null;
+    loadingMoreSearch = false;
+    searching = true;
+    _notify();
     try {
-      final songs = await repository.search(query);
-      if (!_disposed && request == _searchRequest) searchResults = songs;
+      if (repository case final PaginatedDiscoverySearch paginated) {
+        final page = await paginated.searchPage(
+          query,
+          order: searchOrder,
+          filter: searchFilter,
+        );
+        if (!_disposed && request == _searchRequest) {
+          searchResults = _deduplicateById(page.items);
+          searchNextPageToken = _normalizePageToken(page.nextPageToken);
+        }
+      } else {
+        final songs = await repository.search(query);
+        if (!_disposed && request == _searchRequest) {
+          searchResults = _deduplicateById(songs);
+          searchNextPageToken = null;
+        }
+      }
     } catch (error) {
       if (!_disposed && request == _searchRequest) {
         searchError = _message(error);
@@ -292,6 +407,54 @@ class DiscoveryController extends ChangeNotifier {
         _notify();
       }
     }
+  }
+
+  Future<void> loadMoreSearch() async {
+    final pageToken = _normalizePageToken(searchNextPageToken);
+    final paginated = repository is PaginatedDiscoverySearch
+        ? repository as PaginatedDiscoverySearch
+        : null;
+    if (_disposed ||
+        searching ||
+        loadingMoreSearch ||
+        pageToken == null ||
+        query.isEmpty ||
+        paginated == null) {
+      return;
+    }
+    final request = _searchRequest;
+    loadingMoreSearch = true;
+    _notify();
+    try {
+      final page = await paginated.searchPage(
+        query,
+        order: searchOrder,
+        filter: searchFilter,
+        pageToken: pageToken,
+      );
+      if (_disposed || request != _searchRequest) return;
+      searchResults = _deduplicateById(page.items, searchResults);
+      searchNextPageToken = _normalizePageToken(page.nextPageToken);
+    } catch (_) {
+      // Keep existing searchResults and searchNextPageToken intact when pagination fails.
+    } finally {
+      if (!_disposed && request == _searchRequest) {
+        loadingMoreSearch = false;
+        _notify();
+      }
+    }
+  }
+
+  static List<DiscoverySong> _deduplicateById(
+    Iterable<DiscoverySong> incoming, [
+    List<DiscoverySong> existing = const [],
+  ]) {
+    final seen = {for (final song in existing) song.id};
+    final added = [
+      for (final song in incoming)
+        if (seen.add(song.id)) song,
+    ];
+    return existing.isEmpty ? added : [...existing, ...added];
   }
 
   String _message(Object error) => error is DiscoveryFailure
