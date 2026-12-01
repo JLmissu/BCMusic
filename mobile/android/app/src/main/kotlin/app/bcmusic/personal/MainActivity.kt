@@ -49,6 +49,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     private var profileImage: CancellableContinuation<Uri?>? = null
     private var spectrumSink: EventChannel.EventSink? = null
     private var spectrumJob: Job? = null
+    private var progressSink: EventChannel.EventSink? = null
     private var foreground = false
 
     private suspend fun chooseMp4Destination(title: String): Uri? =
@@ -84,6 +85,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     }
 
     private val listener: () -> Unit = { sink?.success(library.snapshot()) }
+    private val progressListener: (Map<String, Any?>) -> Unit = { progressSink?.success(it) }
 
     private suspend fun pickProfileImage(): String? {
         if (profileImage != null) throw SourceFailure("BUSY", "Đang chọn ảnh đại diện.")
@@ -139,18 +141,39 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
                     syncSpectrum()
                 }
             })
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "app.bcmusic.personal/progress")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                    progressSink = events
+                    syncProgress()
+                }
+                override fun onCancel(arguments: Any?) {
+                    progressSink = null
+                    syncProgress()
+                }
+            })
     }
 
     override fun onStart() {
         super.onStart()
         foreground = true
         syncSpectrum()
+        syncProgress()
     }
 
     override fun onStop() {
         foreground = false
         syncSpectrum()
+        syncProgress()
         super.onStop()
+    }
+
+    private fun syncProgress() {
+        if (foreground && progressSink != null) {
+            library.subscribeProgress(progressListener)
+        } else {
+            library.unsubscribeProgress(progressListener)
+        }
     }
 
     private fun syncSpectrum() {

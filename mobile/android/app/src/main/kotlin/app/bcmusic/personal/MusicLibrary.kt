@@ -57,6 +57,7 @@ class MusicLibrary private constructor(val context: Context) {
     private var loadingIndex = false
     private val handler = Handler(Looper.getMainLooper())
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
+    private val progressListeners = CopyOnWriteArraySet<(Map<String, Any?>) -> Unit>()
     var player: ExoPlayer? = null
     val playingOffline: Boolean get() = player?.currentMediaItem?.localConfiguration?.tag == OFFLINE_ITEM
     var playbackError: String? = null
@@ -85,6 +86,7 @@ class MusicLibrary private constructor(val context: Context) {
             handler.postDelayed(sleepRunnable, 1000)
         }
         emit()
+        syncTicker()
     }
 
     fun cancelSleepTimer() {
@@ -93,6 +95,7 @@ class MusicLibrary private constructor(val context: Context) {
         sleepTargetTrackId = null
         handler.removeCallbacks(sleepRunnable)
         emit()
+        syncTicker()
     }
 
     fun checkSleepTimer(): Boolean {
@@ -122,6 +125,13 @@ class MusicLibrary private constructor(val context: Context) {
         cancelFade()
         player?.pause()
         emit()
+        syncTicker()
+    }
+
+    private fun hasActiveDownloads(): Boolean = records.values.any {
+        it.state == Download.STATE_DOWNLOADING ||
+            it.state == Download.STATE_QUEUED ||
+            it.state == Download.STATE_RESTARTING
     }
 
     private val ticker = object : Runnable {
@@ -130,8 +140,22 @@ class MusicLibrary private constructor(val context: Context) {
             player?.let { p ->
                 if (p.isPlaying) checkCrossfade(p.currentPosition, p.duration)
             }
-            emit()
-            if (listeners.isNotEmpty()) handler.postDelayed(this, 1000)
+            if (progressListeners.isNotEmpty()) emitProgress()
+            if (shouldEmitFullSnapshotOnTick(hasActiveDownloads())) emit()
+            syncTicker()
+        }
+    }
+
+    fun syncTicker() {
+        handler.removeCallbacks(ticker)
+        val shouldRun = shouldRunTicker(
+            hasListeners = listeners.isNotEmpty() || progressListeners.isNotEmpty(),
+            isPlaying = player?.isPlaying == true,
+            hasActiveDownloads = hasActiveDownloads(),
+            hasSleepTimer = sleepDeadlineMs != null || sleepAtEndOfTrack,
+        )
+        if (shouldRun) {
+            handler.postDelayed(ticker, 1000)
         }
     }
 
@@ -156,6 +180,7 @@ class MusicLibrary private constructor(val context: Context) {
                     }
                 }
                 emit()
+                syncTicker()
             }
             override fun onDownloadRemoved(manager: DownloadManager, download: Download) {
                 records.remove(download.request.id)
@@ -169,6 +194,7 @@ class MusicLibrary private constructor(val context: Context) {
                     emit()
                 }
                 emit()
+                syncTicker()
             }
         })
         if (downloadManager.isInitialized) loadIndex()
@@ -197,6 +223,7 @@ class MusicLibrary private constructor(val context: Context) {
                 }
                 ready.complete(Unit)
                 emit()
+                syncTicker()
             } catch (e: Exception) { ready.completeExceptionally(e) }
         }
     }
@@ -240,14 +267,41 @@ class MusicLibrary private constructor(val context: Context) {
 
     fun subscribe(listener: () -> Unit) {
         listeners.add(listener)
-        handler.removeCallbacks(ticker)
-        handler.post(ticker)
+        handler.post {
+            if (listeners.contains(listener)) listener()
+        }
+        syncTicker()
     }
     fun unsubscribe(listener: () -> Unit) {
         listeners.remove(listener)
-        if (listeners.isEmpty()) handler.removeCallbacks(ticker)
+        syncTicker()
+    }
+    fun subscribeProgress(listener: (Map<String, Any?>) -> Unit) {
+        progressListeners.add(listener)
+        val snap = progressSnapshot()
+        handler.post {
+            if (progressListeners.contains(listener)) listener(snap)
+        }
+        syncTicker()
+    }
+    fun unsubscribeProgress(listener: (Map<String, Any?>) -> Unit) {
+        progressListeners.remove(listener)
+        syncTicker()
     }
     fun emit() { listeners.forEach { it() } }
+    fun progressSnapshot(): Map<String, Any?> {
+        val p = player
+        val remainingMs = sleepDeadlineMs?.let { (it - System.currentTimeMillis()).coerceAtLeast(0) }
+        return mapOf(
+            "positionMs" to (p?.currentPosition ?: 0L),
+            "durationMs" to ((p?.duration ?: 0L).coerceAtLeast(0L)),
+            "sleepRemainingMs" to remainingMs,
+        )
+    }
+    fun emitProgress() {
+        val snap = progressSnapshot()
+        progressListeners.forEach { it(snap) }
+    }
 
     fun share(text: String) {
         incomingText = text.take(8193)
@@ -419,6 +473,8 @@ class MusicLibrary private constructor(val context: Context) {
         p.prepare()
         p.play()
         startFadeIn()
+        emitProgress()
+        syncTicker()
     }
 
     private fun trackMap(download: Download): Map<String, Any?> {
@@ -556,6 +612,15 @@ class MusicLibrary private constructor(val context: Context) {
         fun get(context: Context): MusicLibrary = instance ?: synchronized(this) {
             instance ?: MusicLibrary(context.applicationContext).also { instance = it }
         }
+
+        fun shouldRunTicker(
+            hasListeners: Boolean,
+            isPlaying: Boolean,
+            hasActiveDownloads: Boolean,
+            hasSleepTimer: Boolean,
+        ): Boolean = hasListeners && (isPlaying || hasActiveDownloads || hasSleepTimer)
+
+        fun shouldEmitFullSnapshotOnTick(hasActiveDownloads: Boolean): Boolean = hasActiveDownloads
 
         fun resolveExoPlayerRepeatMode(sourceQueueMode: Boolean, hasOnlineTrack: Boolean, mode: String): Int {
             return if (sourceQueueMode || hasOnlineTrack) {

@@ -50,6 +50,14 @@ class MusicPlaybackService : MediaSessionService() {
                 }
                 library.recordPlayback()
                 library.emit()
+                library.emitProgress()
+                library.syncTicker()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                library.emit()
+                library.emitProgress()
+                library.syncTicker()
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -68,6 +76,7 @@ class MusicPlaybackService : MediaSessionService() {
                     library.cancelFade()
                 }
                 library.emit()
+                library.emitProgress()
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -138,6 +147,8 @@ class MusicPlaybackService : MediaSessionService() {
         session = null
         library.player = null
         library.emit()
+        library.emitProgress()
+        library.syncTicker()
         super.onDestroy()
     }
 }
