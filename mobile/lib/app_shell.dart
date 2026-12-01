@@ -314,6 +314,8 @@ class _AppShellState extends State<AppShell> {
           controller: widget.discovery,
           history: _music.snapshot.searchHistory,
           onRecordSearch: _music.recordSearch,
+          localTracks: _music.tracks,
+          onPlayLocal: (track) => _music.play(track),
           onSong: _song,
           onPlay: _playSong,
           onTrackAction: _discoveryTrackAction,

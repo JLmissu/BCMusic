@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import 'app_controller.dart' show YouTubeForYouSection;
 import 'app_theme.dart';
 import 'discovery.dart';
+import 'library_sort.dart' show foldForSort;
 import 'models.dart';
 import 'track_actions.dart';
+import 'track_widgets.dart' show TrackArtwork;
 
 typedef DiscoveryTrackAction = void Function(
   TrackAction action,
@@ -922,6 +924,34 @@ class DataMessage extends StatelessWidget {
   );
 }
 
+String _foldSearchText(String text) => foldForSort(
+  text
+      .replaceAll(RegExp(r'[\u0300-\u036f]'), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim(),
+);
+
+/// Returns up to 5 tracks from [tracks] matching [query] case- and
+/// Vietnamese-diacritic-insensitively across title and artist, completed first.
+List<OfflineTrack> matchLocalTracks(String query, List<OfflineTrack> tracks) {
+  final needle = _foldSearchText(query);
+  if (needle.isEmpty || tracks.isEmpty) return const [];
+  final ready = <OfflineTrack>[];
+  final other = <OfflineTrack>[];
+  for (final track in tracks) {
+    final haystack =
+        '${_foldSearchText(track.title)} ${_foldSearchText(track.artist)}';
+    if (!haystack.contains(needle)) continue;
+    if (track.isReady) {
+      ready.add(track);
+      if (ready.length >= 5) break;
+    } else if (other.length < 5) {
+      other.add(track);
+    }
+  }
+  return [...ready, ...other].take(5).toList(growable: false);
+}
+
 class SearchScreen extends StatefulWidget {
   const SearchScreen({
     super.key,
@@ -931,18 +961,35 @@ class SearchScreen extends StatefulWidget {
     required this.onTrackAction,
     required this.history,
     required this.onRecordSearch,
+    this.localTracks = const [],
+    this.onPlayLocal,
   });
   final DiscoveryController controller;
   final DiscoveryTrackAction onTrackAction;
   final DiscoverySelection onSong, onPlay;
   final List<String> history;
   final ValueChanged<String> onRecordSearch;
+  final List<OfflineTrack> localTracks;
+  final void Function(OfflineTrack track)? onPlayLocal;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
 
 class _SearchScreenState extends State<SearchScreen> {
+  static const _filterOptions = [
+    ('all', 'Tất cả'),
+    ('official', 'Bản gốc'),
+    ('remix', 'Remix / Lofi'),
+    ('instrumental', 'Không lời'),
+  ];
+
+  static const _orderOptions = [
+    ('relevance', 'Phù hợp nhất'),
+    ('viewCount', 'Nhiều lượt xem'),
+    ('date', 'Mới nhất'),
+  ];
+
   final _input = TextEditingController();
   Timer? _debounce;
   int _request = 0;
@@ -995,11 +1042,117 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
+  Widget _buildChipRow(
+    BuildContext context, {
+    required List<(String, String)> options,
+    required String selectedKey,
+    required ValueChanged<String> onSelected,
+  }) {
+    final palette = context.palette;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var i = 0; i < options.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            _buildSearchChip(
+              palette: palette,
+              label: options[i].$2,
+              selected: options[i].$1 == selectedKey,
+              onSelected: () => onSelected(options[i].$1),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchChip({
+    required AppPalette palette,
+    required String label,
+    required bool selected,
+    required VoidCallback onSelected,
+  }) => ChoiceChip(
+    showCheckmark: false,
+    backgroundColor: palette.raised,
+    selectedColor: palette.selection,
+    side: BorderSide(
+      color: selected
+          ? palette.action.withValues(alpha: 0.45)
+          : palette.border,
+    ),
+    label: Text(label),
+    labelStyle: TextStyle(
+      fontSize: 12,
+      color: selected ? palette.action : palette.text,
+      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+    ),
+    selected: selected,
+    onSelected: (_) => onSelected(),
+  );
+
+  Widget _buildLocalMatchTile(BuildContext context, OfflineTrack track) {
+    final palette = context.palette;
+    final light = Theme.of(context).brightness == Brightness.light;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: light ? palette.surface : const Color(0x88191d28),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: palette.border),
+        ),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 4,
+          ),
+          leading: TrackArtwork(
+            path: track.artworkPath,
+            url: track.artworkUrl,
+            size: 48,
+          ),
+          title: Text(
+            track.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          subtitle: track.artist.isEmpty
+              ? null
+              : Text(
+                  track.artist,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: palette.muted),
+                ),
+          trailing: Icon(
+            track.isReady
+                ? Icons.play_arrow_rounded
+                : Icons.library_music_rounded,
+            color: palette.text,
+            size: 20,
+          ),
+          onTap: () {
+            FocusScope.of(context).unfocus();
+            widget.onPlayLocal?.call(track);
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final query = _input.text.trim();
     final normalized = query.toLowerCase();
     final showSuggestions = query.isEmpty || query != controller.query;
+    final localMatches = showSuggestions && query.isNotEmpty
+        ? matchLocalTracks(query, widget.localTracks)
+        : const <OfflineTrack>[];
     final history = widget.history
         .where((term) => term.toLowerCase().contains(normalized))
         .take(6);
@@ -1101,7 +1254,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         ),
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
               if (showSuggestions) ...[
                 if (history.isNotEmpty) ...[
                   const Text(
@@ -1220,109 +1373,182 @@ class _SearchScreenState extends State<SearchScreen> {
                         ),
                     ],
                   ),
-                ] else if (suggestions.isNotEmpty) ...[
-                  const Text(
-                    'Gợi ý tìm kiếm',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  for (final term in suggestions)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.search_rounded),
-                      title: Text(
-                        term,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                ] else ...[
+                  if (localMatches.isNotEmpty) ...[
+                    const Text(
+                      'Trong thư viện của bạn',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                       ),
-                      onTap: () => _submit(term),
                     ),
-                ],
-              ] else if (controller.searching)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(30),
-                    child: CircularProgressIndicator(),
-                  ),
-                )
-              else if (controller.searchError != null)
-                DataMessage(
-                  message: controller.searchError!,
-                  onRetry: () => controller.search(controller.query),
-                )
-              else if (controller.searchResults.isEmpty)
-                DataMessage(
-                  message: controller.query.isEmpty
-                      ? 'Nhập từ khóa rồi nhấn tìm kiếm trên bàn phím.'
-                      : 'Chưa tìm thấy giai điệu này. Thử một từ khóa khác.',
-                )
-              else ...[
-                Text(
-                  'Kết quả cho “${controller.query}”',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                for (final song in controller.searchResults)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Material(
-                      color: const Color(0x88191d28),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: const BorderSide(color: Color(0x12ffffff)),
-                      ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        leading: SongImage(song: song, size: 48),
+                    const SizedBox(height: 8),
+                    for (final track in localMatches)
+                      _buildLocalMatchTile(context, track),
+                    if (suggestions.isNotEmpty) const SizedBox(height: 12),
+                  ],
+                  if (suggestions.isNotEmpty) ...[
+                    const Text(
+                      'Gợi ý tìm kiếm',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    for (final term in suggestions)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.search_rounded),
                         title: Text(
-                          song.title,
+                          term,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
                         ),
-                        subtitle: Text(
-                          '${song.artist} · ${formatTime(song.durationMs)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: context.palette.muted,
-                          ),
+                        onTap: () => _submit(term),
+                      ),
+                  ],
+                ],
+              ] else ...[
+                _buildChipRow(
+                  context,
+                  options: _filterOptions,
+                  selectedKey: controller.searchFilter,
+                  onSelected: controller.setSearchFilter,
+                ),
+                const SizedBox(height: 8),
+                _buildChipRow(
+                  context,
+                  options: _orderOptions,
+                  selectedKey: controller.searchOrder,
+                  onSelected: controller.setSearchOrder,
+                ),
+                const SizedBox(height: 16),
+                if (controller.searching)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(30),
+                      child: CircularProgressIndicator(),
+                    ),
+                  )
+                else if (controller.searchError != null)
+                  DataMessage(
+                    message: controller.searchError!,
+                    onRetry: () => controller.search(controller.query),
+                  )
+                else if (controller.searchResults.isEmpty) ...[
+                  DataMessage(
+                    message: controller.query.isEmpty
+                        ? 'Nhập từ khóa rồi nhấn tìm kiếm trên bàn phím.'
+                        : controller.searchFilter != 'all'
+                        ? 'Không có kết quả phù hợp với bộ lọc này.'
+                        : 'Chưa tìm thấy giai điệu này. Thử một từ khóa khác.',
+                  ),
+                  if (controller.searchFilter != 'all') ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton(
+                        onPressed: () => controller.setSearchFilter('all'),
+                        child: const Text('Hiển thị tất cả'),
+                      ),
+                    ),
+                  ],
+                ] else ...[
+                  Text(
+                    'Kết quả cho “${controller.query}”',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  for (final song in controller.searchResults)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Material(
+                        color: Theme.of(context).brightness == Brightness.light
+                            ? context.palette.surface
+                            : const Color(0x88191d28),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(color: context.palette.border),
                         ),
-                        onTap: () =>
-                            widget.onSong(song, controller.searchResults),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Phát ${song.title}',
-                              onPressed: () =>
-                                  widget.onPlay(song, controller.searchResults),
-                              icon: Icon(
-                                Icons.play_arrow_rounded,
-                                color: context.palette.text,
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          leading: SongImage(song: song, size: 48),
+                          title: Text(
+                            song.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${song.artist} · ${formatTime(song.durationMs)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: context.palette.muted,
+                            ),
+                          ),
+                          onTap: () =>
+                              widget.onSong(song, controller.searchResults),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Phát ${song.title}',
+                                onPressed: () => widget.onPlay(
+                                  song,
+                                  controller.searchResults,
+                                ),
+                                icon: Icon(
+                                  Icons.play_arrow_rounded,
+                                  color: context.palette.text,
+                                ),
                               ),
-                            ),
-                            TrackMenu(
-                              title: song.title,
-                              artist: song.artist,
-                              artworkUrl: song.thumbnail,
-                              onSelected: (action) =>
-                                  widget.onTrackAction(action, song),
-                            ),
-                          ],
+                              TrackMenu(
+                                title: song.title,
+                                artist: song.artist,
+                                artworkUrl: song.thumbnail,
+                                onSelected: (action) =>
+                                    widget.onTrackAction(action, song),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  if (controller.hasMoreSearchResults) ...[
+                    const SizedBox(height: 8),
+                    Center(
+                      child: OutlinedButton(
+                        onPressed: controller.loadingMoreSearch
+                            ? null
+                            : controller.loadMoreSearch,
+                        child: controller.loadingMoreSearch
+                            ? const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                  SizedBox(width: 8),
+                                  Flexible(child: Text('Tải thêm kết quả')),
+                                ],
+                              )
+                            : const Text('Tải thêm kết quả'),
+                      ),
+                    ),
+                  ],
+                ],
               ],
             ],
           ),
