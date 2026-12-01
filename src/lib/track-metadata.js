@@ -303,6 +303,14 @@ function splitTitleAndArtist(workingTitle, cleanedChannel, channelAliases) {
   return { title: workingTitle, artist: cleanedChannel };
 }
 
+function pickDecodedText(primary, fallback) {
+  if (typeof primary === 'string' && primary.trim().length > 0) {
+    const decoded = decodeSongTitle(primary).trim();
+    if (decoded.length > 0) return decoded;
+  }
+  return decodeSongTitle(fallback).trim();
+}
+
 /**
  * Normalize a raw YouTube track into clean title/artist while preserving rawTitle/channelTitle.
  */
@@ -311,8 +319,8 @@ export function normalizeSearchTrack(rawSong) {
     return { title: '', artist: '', rawTitle: '', channelTitle: '' };
   }
 
-  const rawTitle = decodeSongTitle(rawSong.rawTitle ?? rawSong.title ?? '').trim();
-  const channelTitle = decodeSongTitle(rawSong.channelTitle ?? rawSong.artist ?? '').trim();
+  const rawTitle = pickDecodedText(rawSong.rawTitle, rawSong.title);
+  const channelTitle = pickDecodedText(rawSong.channelTitle, rawSong.artist);
   const cleanedChannel = cleanChannelName(channelTitle);
   const channelAliases = getChannelAliases(channelTitle);
 
