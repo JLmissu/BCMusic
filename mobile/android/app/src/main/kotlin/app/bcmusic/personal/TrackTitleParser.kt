@@ -31,21 +31,21 @@ internal object TrackTitleParser {
     private val NON_ALNUM_REGEX = Regex("""[^\p{L}\p{N}]""")
 
     private val PRESENTATION_KEYWORDS = listOf(
-        """official(?:\s+(?:music\s+video|video|audio|mv|m/v|lyric(?:s)?(?:\s+video)?|visualizer|channel|music))?""",
-        """music\s+video""",
-        """lyric(?:s)?\s+video""",
-        """video\s+lyric(?:s)?""",
-        """official\s+lyric(?:s)?""",
+        """official(?:\s++(?:music\s++video|video|audio|mv|m/v|lyric(?:s)?(?:\s++video)?|visualizer|channel|music))?""",
+        """music\s++video""",
+        """lyric(?:s)?\s++video""",
+        """video\s++lyric(?:s)?""",
+        """official\s++lyric(?:s)?""",
         """lyric(?:s)?""",
-        """full\s+mv""",
+        """full\s++mv""",
         """m/v""",
         """mv""",
         """audio""",
         """visualizer""",
         """teaser""",
-        """vietsub(?:\s*[+&/]\s*lyric(?:s)?)?""",
+        """vietsub(?:\s*+[+&/]\s*+lyric(?:s)?)?""",
         """engsub""",
-        """full\s+hd""",
+        """full\s++hd""",
         """4k""",
         """uhd""",
         """1080p""",
@@ -53,18 +53,28 @@ internal object TrackTitleParser {
         """hq""",
     ).joinToString("|")
 
+    private fun keywordSeparator(symbols: String): String =
+        """(?:\s++(?:[$symbols]\s*+)?|[$symbols]\s*+)"""
+
+    private val PURE_VARIANT_KEYWORDS =
+        """lofi|lo-fi|acoustic|live|cover|instrumental|karaoke|sped[\s-]++up|slowed|reverb|nightcore|mashup|vinahouse|non[\s-]?stop|edm|house|piano|guitar|violin|beat|8d(?:\s++audio)?|remix|unplugged|demo|explicit|clean|version|ver\.?"""
+    private val VARIANT_SEPARATOR = keywordSeparator("""-+&/,""")
+
     private val VARIANT_GUARD_REGEX = Regex(
         """(?<![\p{L}\p{N}])(?:remix|lofi|lo-fi|acoustic|live|cover|instrumental|karaoke|sped[\s-]+up|slowed|reverb|nightcore|mashup|vinahouse|non[\s-]?stop|edm|house|piano|guitar|violin|beat|8d|unplugged|demo|session)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE,
     )
+    // Atomic keyword group + unambiguous non-zero separator prevent exponential backtracking on repeated tokens.
     private val PURE_VARIANT_REGEX = Regex(
-        """^(?:(?:lofi|lo-fi|acoustic|live|cover|instrumental|karaoke|sped[\s-]+up|slowed|reverb|nightcore|mashup|vinahouse|non[\s-]?stop|edm|house|piano|guitar|violin|beat|8d(?:\s+audio)?|remix|unplugged|demo|explicit|clean|version|ver\.?)(?:\s*[+&/,-]?\s*|\s+))+$""",
+        """^(?>$PURE_VARIANT_KEYWORDS)(?:$VARIANT_SEPARATOR(?>$PURE_VARIANT_KEYWORDS))*+$""",
         RegexOption.IGNORE_CASE,
     )
 
     private val BRACKETED_PRESENTATION_REGEX = Regex("""\s*(?:\(([^()]*)\)|\[([^\[\]]*)\]|【([^【】]*)】)""")
+    private val PRESENTATION_SEPARATOR = keywordSeparator("""-\u2013\u2014|\u2022\u00B7+&/,""")
+    private val PIPED_PRESENTATION_SEPARATOR = keywordSeparator("""-\u2013\u2014+&/,""")
     private val EXACT_PRESENTATION_CONTENT_REGEX = Regex(
-        """^(?:$PRESENTATION_KEYWORDS)(?:\s*[-\u2013\u2014|\u2022\u00B7+&/,]?\s*(?:$PRESENTATION_KEYWORDS))*$""",
+        """^(?>$PRESENTATION_KEYWORDS)(?:$PRESENTATION_SEPARATOR(?>$PRESENTATION_KEYWORDS))*+$""",
         RegexOption.IGNORE_CASE,
     )
     private val PROD_BRACKET_CONTENT_REGEX = Regex("""^prod(?:\.|\s+by)\s+.+$""", RegexOption.IGNORE_CASE)
@@ -78,7 +88,7 @@ internal object TrackTitleParser {
         RegexOption.IGNORE_CASE,
     )
     private val TRAILING_PIPED_PRESENTATION_REGEX = Regex(
-        """\s*\|\s*(?:$PRESENTATION_KEYWORDS)(?:\s*[-\u2013\u2014+&/,]?\s*(?:$PRESENTATION_KEYWORDS))*\s*$""",
+        """\s*+\|\s*+(?>$PRESENTATION_KEYWORDS)(?:$PIPED_PRESENTATION_SEPARATOR(?>$PRESENTATION_KEYWORDS))*+\s*+$""",
         RegexOption.IGNORE_CASE,
     )
     private val TRAILING_UNBRACKETED_PRESENTATION_REGEX = Regex(

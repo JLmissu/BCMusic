@@ -1,6 +1,7 @@
 package app.bcmusic.personal
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrackTitleParserTest {
@@ -83,5 +84,37 @@ class TrackTitleParserTest {
         val blank = TrackTitleParser.parse("   ", "   ")
         assertEquals("", blank.title)
         assertEquals("", blank.artist)
+    }
+
+    @Test
+    fun avoidsCatastrophicBacktrackingOnRepeatedAdversarialTokensAndPreservesSeparatorRules() {
+        val startNs = System.nanoTime()
+
+        val repeatedBracket = "Song (" + "Official MV ".repeat(25) + "Edit)"
+        val bracketParsed = TrackTitleParser.parse(repeatedBracket, "Artist")
+        assertEquals(repeatedBracket, bracketParsed.title)
+        assertEquals("Artist", bracketParsed.artist)
+
+        val repeatedPiped = "Song | " + "Official MV ".repeat(25) + "Edit"
+        val pipedParsed = TrackTitleParser.parse(repeatedPiped, "Artist")
+        assertEquals("Song", pipedParsed.title)
+        assertEquals("Official MV ".repeat(25) + "Edit", pipedParsed.artist)
+
+        val repeatedVariantSuffix = "remix ".repeat(30) + "mix"
+        val variantParsed = TrackTitleParser.parse("Artist - $repeatedVariantSuffix", "Channel")
+        assertEquals(repeatedVariantSuffix, variantParsed.title)
+        assertEquals("Artist", variantParsed.artist)
+
+        val elapsedMs = (System.nanoTime() - startNs) / 1_000_000
+        assertTrue("Expected linear-time parsing, took ${elapsedMs}ms", elapsedMs < 1_000)
+
+        // Separated pure variants stay attached to the title; glued tokens do not false-match as pure variants.
+        val multiDashVariant = TrackTitleParser.parse("Artist - Song - Lofi Remix", "Channel")
+        assertEquals("Song - Lofi Remix", multiDashVariant.title)
+        assertEquals("Artist", multiDashVariant.artist)
+
+        val gluedVariant = TrackTitleParser.parse("Artist - remixlofi", "Channel")
+        assertEquals("remixlofi", gluedVariant.title)
+        assertEquals("Artist", gluedVariant.artist)
     }
 }
