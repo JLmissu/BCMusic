@@ -110,6 +110,8 @@ Future<void> writeLyricsFile(String trackId, String data) async {
 Widget? localArtwork(
   String? path, {
   double? size,
+  int? cacheWidth,
+  bool gaplessPlayback = false,
   required ImageErrorWidgetBuilder errorBuilder,
 }) {
   if (path == null || path.isEmpty) return null;
@@ -117,6 +119,8 @@ Widget? localArtwork(
     File(path),
     width: size,
     height: size,
+    cacheWidth: cacheWidth,
+    gaplessPlayback: gaplessPlayback,
     fit: BoxFit.cover,
     errorBuilder: errorBuilder,
   );

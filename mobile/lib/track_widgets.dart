@@ -35,6 +35,10 @@ class TrackArtwork extends StatelessWidget {
         (!uri.hasPort || uri.port == 443) &&
         (uri.host == 'i.ytimg.com' || uri.host.endsWith('.sndcdn.com'));
 
+    final decodeWidth = (size * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(48, 512);
+
     return Container(
       width: size,
       height: size,
@@ -47,6 +51,8 @@ class TrackArtwork extends StatelessWidget {
         child: localArtwork(
               path,
               size: size,
+              cacheWidth: decodeWidth,
+              gaplessPlayback: true,
               errorBuilder: (_, _, _) => placeholder,
             ) ??
             (hasArtworkUrl
@@ -54,6 +60,8 @@ class TrackArtwork extends StatelessWidget {
                     uri.toString(),
                     width: size,
                     height: size,
+                    cacheWidth: decodeWidth,
+                    gaplessPlayback: true,
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => placeholder,
                   )

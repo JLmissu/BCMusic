@@ -28,5 +28,7 @@ Future<void> writeLyricsFile(String trackId, String data) async {}
 Widget? localArtwork(
   String? path, {
   double? size,
+  int? cacheWidth,
+  bool gaplessPlayback = false,
   required ImageErrorWidgetBuilder errorBuilder,
 }) => null;

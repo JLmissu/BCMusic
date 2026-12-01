@@ -351,7 +351,7 @@ class LiquidGlassCard extends StatelessWidget {
     this.borderRadius = 18,
     this.padding,
     this.margin,
-    this.blur = 28,
+    this.blur = 0,
     this.gradient,
     this.borderColor,
     this.onTap,
@@ -368,53 +368,55 @@ class LiquidGlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final box = Container(
+    final content = Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: Ink(
+          padding: padding,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(borderRadius),
+            gradient: gradient ??
+                const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xe8252738),
+                    Color(0xf2161a25),
+                    Color(0xf21c1f2a),
+                  ],
+                ),
+            border: Border.all(
+              color: borderColor ?? const Color(0x24c1c7ed),
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+    return Container(
       margin: margin,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(borderRadius),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x38000000),
-            blurRadius: 28,
-            offset: Offset(0, 10),
+            color: Color(0x2e000000),
+            blurRadius: 16,
+            offset: Offset(0, 8),
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(borderRadius),
-              child: Ink(
-                padding: padding,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(borderRadius),
-                  gradient: gradient ??
-                      const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0x99292a3b),
-                          Color(0xcc161a25),
-                          Color(0xd91c1f2a),
-                        ],
-                      ),
-                  border: Border.all(
-                    color: borderColor ?? const Color(0x24c1c7ed),
-                  ),
-                ),
-                child: child,
-              ),
-            ),
-          ),
-        ),
+        child: blur > 0
+            ? BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                child: content,
+              )
+            : content,
       ),
     );
-    return box;
   }
 }
 

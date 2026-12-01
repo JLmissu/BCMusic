@@ -731,7 +731,6 @@ class GlassNavigationBar extends StatelessWidget {
     final unselected = light ? palette.muted : const Color(0xffa7a9bb);
     return LiquidGlassCard(
       borderRadius: 23,
-      blur: 32,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
       gradient: light ? palette.surfaceGradient : const LinearGradient(
         begin: Alignment.topLeft,

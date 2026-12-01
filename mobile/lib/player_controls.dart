@@ -405,7 +405,6 @@ class PlayerControls extends StatelessWidget {
     return Builder(
       builder: (cardContext) => LiquidGlassCard(
         borderRadius: 17,
-        blur: 28,
         gradient: light
             ? palette.surfaceGradient
             : const LinearGradient(
@@ -604,6 +603,8 @@ class _NowPlayingState extends State<_NowPlaying> {
   Widget _buildPlayerBackground(String? path, String? url) {
     Widget? image = localArtwork(
       path,
+      cacheWidth: 96,
+      gaplessPlayback: true,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
     );
     if (image == null && url != null && url.isNotEmpty) {
@@ -617,6 +618,8 @@ class _NowPlayingState extends State<_NowPlaying> {
       if (hasArtworkUrl) {
         image = Image.network(
           uri.toString(),
+          cacheWidth: 96,
+          gaplessPlayback: true,
           fit: BoxFit.cover,
           alignment: Alignment.center,
           errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -628,16 +631,18 @@ class _NowPlayingState extends State<_NowPlaying> {
       return const SizedBox.expand();
     }
 
-    return SizedBox.expand(
-      child: ImageFiltered(
-        imageFilter: ImageFilter.blur(
-          sigmaX: 70,
-          sigmaY: 70,
-          tileMode: TileMode.mirror,
-        ),
-        child: Transform.scale(
-          scale: 1.25,
-          child: Opacity(opacity: 0.65, child: image),
+    return RepaintBoundary(
+      child: SizedBox.expand(
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(
+            sigmaX: 24,
+            sigmaY: 24,
+            tileMode: TileMode.mirror,
+          ),
+          child: Transform.scale(
+            scale: 1.25,
+            child: Opacity(opacity: 0.65, child: image),
+          ),
         ),
       ),
     );
