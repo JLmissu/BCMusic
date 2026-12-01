@@ -95,6 +95,7 @@ export default function NowPlayingPanel() {
 
   if (!currentSong || !nowPlayingOpen) return null;
   const title = decodeSongTitle(currentSong.title);
+  const artist = decodeSongTitle(currentSong.artist);
   const tabs = [
     ['lyrics', vi ? 'Lời bài hát' : 'Lyrics'],
     ['queue', vi ? 'Tiếp theo' : 'Up next'],
@@ -126,7 +127,7 @@ export default function NowPlayingPanel() {
               <Heart size={17} fill={isFavorited ? 'currentColor' : 'none'} />
             </button>
           </div>
-          <div className="focus-player-track"><h1>{title}</h1><p>{currentSong.artist}</p>
+          <div className="focus-player-track"><h1>{title}</h1><p>{artist}</p>
             {playbackError?.songId === currentSong.id && playbackError.code && <p className="focus-player-error" role="status">{vi ? 'YouTube không phát được video này. Hãy thử bài khác.' : 'YouTube cannot play this recording. Try another track.'}</p>}
           </div>
           <div className="focus-player-progress">
@@ -164,7 +165,7 @@ export default function NowPlayingPanel() {
             : <div className="focus-secondary-scroll focus-queue"><h2><ListMusic size={21} />{vi ? 'Danh sách đang phát' : 'Play queue'}</h2>
               {(playlist?.length ? playlist : [currentSong]).map((song, index, queue) => (
                 <button type="button" key={`${song.id}-${index}`} className="focus-queue-item" aria-current={song.id === currentSong.id ? 'true' : undefined} onClick={() => startPlayback(song, queue)}>
-                  <span>{String(index + 1).padStart(2, '0')}</span><div><strong>{decodeSongTitle(song.title)}</strong><small>{song.artist}</small></div>
+                  <span>{String(index + 1).padStart(2, '0')}</span><div><strong>{decodeSongTitle(song.title)}</strong><small>{decodeSongTitle(song.artist)}</small></div>
                   {song.id === currentSong.id && <Music2 size={18} />}
                 </button>
               ))}

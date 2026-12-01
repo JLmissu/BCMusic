@@ -93,7 +93,7 @@ export default function SongModal() {
     {
       icon: Radio,
       label: t.modal.artistChannel,
-      value: viewingSong.artist || t.common.unknownArtist,
+      value: decodeSongTitle(viewingSong.artist) || t.common.unknownArtist,
     },
   ];
 

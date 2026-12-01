@@ -12,6 +12,7 @@ export default function DiscoverySongCard({ song, playlist, rank }) {
   const currentId = useMusicStore(state => state.currentSong?.id);
   const language = useSettingsStore(state => state.language);
   const title = decodeSongTitle(song.title);
+  const artist = decodeSongTitle(song.artist) || getDictionary(language).common.unknownArtist;
   const vi = language === 'vi';
   const selected = currentId === song.id;
   const play = () => startPlayback(song, playlist);
@@ -24,7 +25,7 @@ export default function DiscoverySongCard({ song, playlist, rank }) {
           {selected && <span className="discovery-current-label">{vi ? 'Đã chọn' : 'Selected'}</span>}
         </span>
         <span className="discovery-card-title">{title}</span>
-        <span className="discovery-card-artist">{song.artist || getDictionary(language).common.unknownArtist}</span>
+        <span className="discovery-card-artist">{artist}</span>
         {song.viewCount && <span className="discovery-card-views">{formatViewCount(song.viewCount, language)}</span>}
       </button>
       <button type="button" className="discovery-card-play" aria-label={`${vi ? 'Phát' : 'Play'}: ${title}`} onClick={play}><Play size={19} fill="currentColor" aria-hidden="true" /></button>

@@ -17,11 +17,11 @@ export default function SearchBar({ currentSearch }) {
     const trimmed = query.trim();
 
     if (!trimmed) {
-      router.push('/');
+      router.push('/search');
       return;
     }
 
-    router.push(`/?search=${encodeURIComponent(trimmed)}`);
+    router.push(`/search?q=${encodeURIComponent(trimmed)}`);
   };
 
   const handleClear = () => {

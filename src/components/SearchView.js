@@ -11,6 +11,19 @@ import { getDictionary } from '@/lib/i18n';
 import { useSettingsStore } from '@/lib/store';
 import SongCard from '@/components/SongCard';
 
+const FILTER_OPTIONS = ['all', 'official', 'remix', 'instrumental'];
+const ORDER_OPTIONS = ['relevance', 'viewCount', 'date'];
+
+function buildSearchUrl(query, { order = 'relevance', filter = 'all', token = '' } = {}) {
+  const params = new URLSearchParams();
+  if (query) params.set('q', query);
+  if (order && order !== 'relevance') params.set('order', order);
+  if (filter && filter !== 'all') params.set('filter', filter);
+  if (token) params.set('token', token);
+  const qs = params.toString();
+  return qs ? `/search?${qs}` : '/search';
+}
+
 function SearchContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -25,7 +38,11 @@ function SearchContent() {
 
   const activeSearch = (searchParams.get('q') || '').trim();
   const pageToken = searchParams.get('token') || '';
-  const requestKey = JSON.stringify([activeSearch, pageToken]);
+  const rawOrder = searchParams.get('order') || 'relevance';
+  const rawFilter = searchParams.get('filter') || 'all';
+  const activeOrder = ORDER_OPTIONS.includes(rawOrder) ? rawOrder : 'relevance';
+  const activeFilter = FILTER_OPTIONS.includes(rawFilter) ? rawFilter : 'all';
+  const requestKey = JSON.stringify([activeSearch, pageToken, activeOrder, activeFilter]);
   const [input, setInput] = useState({ requestKey, value: activeSearch });
   if (input.requestKey !== requestKey) {
     setInput({ requestKey, value: activeSearch });
@@ -48,7 +65,7 @@ function SearchContent() {
     async function performSearch() {
       try {
         const result = await fetch(
-          `/api/search?q=${encodeURIComponent(activeSearch)}&pageToken=${encodeURIComponent(pageToken)}&maxResults=10`,
+          `/api/search?q=${encodeURIComponent(activeSearch)}&pageToken=${encodeURIComponent(pageToken)}&maxResults=10&order=${encodeURIComponent(activeOrder)}&filter=${encodeURIComponent(activeFilter)}`,
           { signal: controller.signal }
         );
         if (!result.ok) throw new Error('Search failed');
@@ -64,7 +81,7 @@ function SearchContent() {
     }
     performSearch();
     return () => controller.abort();
-  }, [activeSearch, pageToken, requestKey, addSearchHistory]);
+  }, [activeSearch, pageToken, activeOrder, activeFilter, requestKey, addSearchHistory]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -90,7 +107,15 @@ function SearchContent() {
   };
 
   const handlePageChange = (token) => {
-    router.push(`/search?q=${encodeURIComponent(activeSearch)}&token=${encodeURIComponent(token)}`);
+    router.push(buildSearchUrl(activeSearch, { order: activeOrder, filter: activeFilter, token }));
+  };
+
+  const handleFilterChange = (nextFilter) => {
+    router.push(buildSearchUrl(activeSearch, { order: activeOrder, filter: nextFilter }));
+  };
+
+  const handleOrderChange = (nextOrder) => {
+    router.push(buildSearchUrl(activeSearch, { order: nextOrder, filter: activeFilter }));
   };
 
   return (
@@ -141,6 +166,37 @@ function SearchContent() {
         </button>
       </form>
 
+      {/* Filter & Sort Controls */}
+      {activeSearch && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          {[
+            { id: 'filter', ariaLabel: t.searchPage.filterLabel, options: FILTER_OPTIONS, active: activeFilter, labels: t.searchPage.filters, onSelect: handleFilterChange },
+            { id: 'order', ariaLabel: t.searchPage.sortLabel, options: ORDER_OPTIONS, active: activeOrder, labels: t.searchPage.orders, onSelect: handleOrderChange },
+          ].map((group) => (
+            <div key={group.id} role="group" aria-label={group.ariaLabel} className="flex flex-wrap items-center gap-2">
+              {group.options.map((key) => {
+                const pressed = group.active === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={pressed}
+                    onClick={() => group.onSelect(key)}
+                    className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+                      pressed
+                        ? 'border-[var(--app-text)] bg-[var(--app-text)] text-[var(--app-bg)]'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted-text)] hover:bg-[var(--surface-hover)] hover:text-[var(--app-text)]'
+                    }`}
+                  >
+                    {group.labels[key]}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Main Content Area */}
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-4">
@@ -151,7 +207,7 @@ function SearchContent() {
         </div>
       ) : activeSearch ? (
         /* Results Section */
-        <div className="mt-8 animate-fade-in">
+        <div className="mt-6 animate-fade-in">
           <h2 className="text-lg font-bold mb-4 text-[var(--app-text)]">
             {t.searchPage.resultsFor} <span className="text-pink-400">&quot;{activeSearch}&quot;</span>
           </h2>
@@ -163,6 +219,15 @@ function SearchContent() {
               <Search size={48} className="mx-auto mb-4 text-[var(--muted-text)] opacity-40" />
               <p className="font-bold text-lg text-[var(--app-text)]">{t.searchPage.noResults}</p>
               <p className="muted-text mt-1 text-sm">{t.searchPage.noResultsHint}</p>
+              {activeFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => handleFilterChange('all')}
+                  className="mt-4 inline-flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-strong)] px-4 py-2 text-sm font-medium text-[var(--app-text)] transition-colors hover:bg-[var(--surface-hover)]"
+                >
+                  {t.searchPage.resetFilters}
+                </button>
+              )}
             </div>
           ) : (
             <MotionList animationKey={results.map((item) => item.id).join('|')} className="flex flex-col gap-4">

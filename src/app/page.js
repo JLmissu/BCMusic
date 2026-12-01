@@ -70,7 +70,7 @@ export default async function Home({ searchParams }) {
 
   if (isSearchMode) {
     // Search mode: sort by relevance so newer songs also appear
-    const result = await getYouTubeSongs(currentSearch, currentToken, "relevance");
+    const result = await getYouTubeSongs(currentSearch, currentToken, "relevance", 10);
     searchSongs = result.items;
     searchNextToken = result.nextPageToken;
     searchPrevToken = result.prevPageToken;

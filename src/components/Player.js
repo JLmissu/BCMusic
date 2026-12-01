@@ -685,7 +685,7 @@ export default function Player() {
               </div>
             </div>
             <p className="muted-text truncate text-xs">
-              {currentSong.artist}
+              {decodeSongTitle(currentSong.artist)}
               {isSoundCloud && (
                 <span className="ml-2 inline-flex items-center rounded bg-orange-500/15 px-1.5 py-0.5 text-[10px] font-bold text-orange-400">
                   SC

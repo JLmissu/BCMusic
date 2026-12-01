@@ -118,6 +118,20 @@ export const dictionaries = {
       suggestionsUnavailable: 'Chưa tải được gợi ý trực tuyến. Nhấn Enter để tìm.',
       suggestionsEmpty: 'Nhấn Enter để tìm với từ khóa này.',
       suggestionsHint: 'Dùng phím lên xuống để chọn gợi ý, Enter để tìm, Escape để đóng.',
+      filterLabel: 'Lọc kết quả',
+      sortLabel: 'Sắp xếp kết quả',
+      filters: {
+        all: 'Tất cả',
+        official: 'Bản gốc',
+        remix: 'Remix / Lofi',
+        instrumental: 'Không lời',
+      },
+      orders: {
+        relevance: 'Phù hợp nhất',
+        viewCount: 'Nhiều lượt xem',
+        date: 'Mới nhất',
+      },
+      resetFilters: 'Hiển thị tất cả',
     },
     lyrics: {
       title: 'Lời bài hát',
@@ -319,6 +333,20 @@ export const dictionaries = {
       suggestionsUnavailable: 'Online suggestions are unavailable. Press Enter to search.',
       suggestionsEmpty: 'Press Enter to search for this term.',
       suggestionsHint: 'Use the arrow keys to select a suggestion, Enter to search and Escape to close.',
+      filterLabel: 'Filter results',
+      sortLabel: 'Sort results',
+      filters: {
+        all: 'All',
+        official: 'Original',
+        remix: 'Remix / Lofi',
+        instrumental: 'Instrumental',
+      },
+      orders: {
+        relevance: 'Relevance',
+        viewCount: 'Most viewed',
+        date: 'Newest',
+      },
+      resetFilters: 'Show all',
     },
     lyrics: {
       title: 'Lyrics',

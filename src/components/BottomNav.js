@@ -42,12 +42,13 @@ function BottomNavContent({ currentSearch }) {
     const trimmed = query.trim();
 
     if (!trimmed) {
-      router.push('/');
+      router.push('/search');
       setIsSearchOpen(false);
       return;
     }
 
-    router.push(`/?search=${encodeURIComponent(trimmed)}`);
+    router.push(`/search?q=${encodeURIComponent(trimmed)}`);
+    setIsSearchOpen(false);
     inputRef.current?.blur();
   };
 

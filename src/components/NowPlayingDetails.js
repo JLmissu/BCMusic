@@ -18,7 +18,7 @@ function SimilarSongs({ currentSong }) {
 
     const rawTitle = currentSong.title?.replace(/<[^>]*>/g, '') || '';
     const titleWords = rawTitle.split(/[\s\-–|]+/).slice(0, 4).join(' ');
-    const artist = currentSong.artist || '';
+    const artist = decodeSongTitle(currentSong.artist);
     const query = artist ? `${artist} ${titleWords}` : titleWords;
 
     fetch(`/api/explore?q=${encodeURIComponent(query)}&order=relevance`, { signal: controller.signal })
@@ -68,7 +68,7 @@ function SimilarSongs({ currentSong }) {
               </div>
               <div className="np-similar-info">
                 <p className="np-similar-title">{decodeSongTitle(song.title)}</p>
-                <p className="np-similar-artist">{song.artist}</p>
+                <p className="np-similar-artist">{decodeSongTitle(song.artist)}</p>
               </div>
             </button>
           ))}
