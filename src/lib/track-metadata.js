@@ -57,6 +57,7 @@ const OFFICIAL_OVERRIDE_REGEX = /(?<![\p{L}\p{N}])official\s+(?:audio|music\s+vi
 const OFFICIAL_EXCLUDED_REMIX_REGEX = /(?<![\p{L}\p{N}])(?:remix|lofi|lo-fi|mashup|vinahouse|non[\s-]?stop|edm|house)(?![\p{L}\p{N}])/iu;
 const REMIX_FILTER_REGEX = /(?<![\p{L}\p{N}])(?:remix|lofi|lo-fi|chill|mashup|vinahouse|non[\s-]?stop|edm|house|sped[\s-]+up|slowed)(?![\p{L}\p{N}])/iu;
 const INSTRUMENTAL_FILTER_REGEX = /(?<![\p{L}\p{N}])(?:instrumental|piano|guitar|violin|nhac\s+khong\s+loi|khong\s+loi|acoustic|beat)(?![\p{L}\p{N}])/iu;
+const LONG_FORM_QUERY_REGEX = /(?<![\p{L}\p{N}])(concert|live\s*session|full\s*album|album|playlist|mix|nonstop|non\s*stop|lien\s*khuc|tuyen\s*tap|tong\s*hop|lofi|chill|relax|study|sleep|ambient|hours?|gio)(?![\p{L}\p{N}])/iu;
 
 const VARIANT_RULES = [
   { key: 'karaoke', queryRegex: /(?<![\p{L}\p{N}])karaoke(?![\p{L}\p{N}])/iu, trackRegex: /(?<![\p{L}\p{N}])karaoke(?![\p{L}\p{N}])/iu, penalty: 80, exempts: ['beat'] },
@@ -397,8 +398,12 @@ function scoreTrackRelevance(song, foldedQuery, queryTokens, queryVariants) {
   const trackTokens = new Set([...tokenize(foldedTitle), ...tokenize(foldedArtist)]);
 
   let score = 0;
+  let matchedTokens = 0;
   for (const token of queryTokens) {
-    if (trackTokens.has(token)) score += 15;
+    if (trackTokens.has(token)) {
+      matchedTokens += 1;
+      score += 15;
+    }
   }
 
   let unrequestedPenalty = 0;
@@ -426,7 +431,11 @@ function scoreTrackRelevance(song, foldedQuery, queryTokens, queryVariants) {
   const isOfficialSource =
     OFFICIAL_SOURCE_CHANNEL_REGEX.test(song.channelTitle || '') ||
     OFFICIAL_OVERRIDE_REGEX.test(foldedRaw);
-  if (isOfficialSource) score += 18;
+  if (isOfficialSource && (matchedTokens > 0 || queryTokens.length === 0)) score += 12;
+
+  if (Number.isFinite(song.durationSeconds) && song.durationSeconds > 900 && !LONG_FORM_QUERY_REGEX.test(foldedQuery)) {
+    score -= 15;
+  }
 
   return score;
 }

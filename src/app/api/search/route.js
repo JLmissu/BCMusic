@@ -1,4 +1,5 @@
 import { getYouTubeSongs } from '@/lib/youtube';
+import { SEARCH_FILTERS } from '@/lib/track-metadata';
 import { clientKey, consumeRateLimit } from '@/lib/rate-limit';
 import { LIMITS } from '@/lib/input';
 import { NextResponse } from 'next/server';
@@ -12,20 +13,21 @@ export async function GET(request) {
     const query = (searchParams.get('q') || '').trim();
     const pageToken = searchParams.get('pageToken') || '';
     const order = searchParams.get('order') || 'relevance';
+    const filter = searchParams.get('filter') || 'all';
     const maxResults = Number.parseInt(searchParams.get('maxResults') || '10', 10);
 
     if (!query) {
       return NextResponse.json({ items: [], nextPageToken: null, prevPageToken: null });
     }
-    if (query.length > LIMITS.query || !ORDERS.includes(order) || !Number.isFinite(maxResults)
-      || (pageToken && !PAGE_TOKEN.test(pageToken))) {
+    if (query.length > LIMITS.query || !ORDERS.includes(order) || !SEARCH_FILTERS.includes(filter)
+      || !Number.isFinite(maxResults) || (pageToken && !PAGE_TOKEN.test(pageToken))) {
       return NextResponse.json({ success: false, message: 'Invalid search parameters.' }, { status: 400 });
     }
     if (!(await consumeRateLimit(`search:${clientKey(request)}`, { limit: 60, windowMs: 60_000 }))) {
       return NextResponse.json({ success: false, message: 'Too many requests.' }, { status: 429, headers: { 'Retry-After': '60' } });
     }
 
-    const result = await getYouTubeSongs(query, pageToken, order, Math.min(50, Math.max(1, maxResults)));
+    const result = await getYouTubeSongs(query, pageToken, order, Math.min(50, Math.max(1, maxResults)), filter);
     if (result.unavailable) {
       return NextResponse.json(
         { success: false, message: 'Search is temporarily unavailable.', items: [], nextPageToken: null, prevPageToken: null },

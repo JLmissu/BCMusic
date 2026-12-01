@@ -4,7 +4,9 @@ const CachedSongSchema = new mongoose.Schema(
   {
     id: { type: String, required: true },
     title: { type: String, required: true },
+    rawTitle: { type: String },
     artist: { type: String },
+    channelTitle: { type: String },
     thumbnail: { type: String },
     publishedAt: { type: String },
     viewCount: { type: String },

@@ -1,6 +1,7 @@
 import dbConnect from '@/lib/mongodb';
 import SongCache from '@/models/SongCache';
 import { parseYouTubeDuration, filterYouTubeShorts, SHORTS_FILTER_VERSION } from '@/lib/youtube-shorts';
+import { normalizeSearchTrack, rankSearchSongs } from '@/lib/track-metadata';
 
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour in milliseconds
 const SEARCH_TIMEOUT_MS = Number(process.env.YOUTUBE_SEARCH_TIMEOUT_MS) || 10000;
@@ -37,7 +38,7 @@ export function filterMusicSongs(songs, query = '') {
   const queryIsLongForm = isLongFormQuery(normalizedQuery);
 
   return songs.filter((song) => {
-    const title = (song.title || '').normalize('NFC');
+    const title = (song.rawTitle || song.title || '').normalize('NFC');
     const hasStrong = STRONG_MUSIC_REGEX.test(title);
     const isBlacklisted = BLACKLIST_REGEX.test(title);
 
@@ -63,8 +64,9 @@ export function filterMusicSongs(songs, query = '') {
 /**
  * Build a unique cache key from query parameters.
  */
-function buildCacheKey(query, order, maxResults, pageToken) {
-  return `youtube-music-v3:${query}__${order}__${maxResults}__${pageToken || 'first'}`;
+function buildCacheKey(query, order, maxResults, pageToken, filter = 'all') {
+  const filterSuffix = filter && filter !== 'all' ? `__${filter}` : '';
+  return `youtube-music-v3:${query}__${order}__${maxResults}__${pageToken || 'first'}${filterSuffix}`;
 }
 
 /**
@@ -128,16 +130,18 @@ async function queryYouTubeAPI(searchQuery, pageToken = '', order = 'relevance',
       }
     }
 
-    const formattedItems = filteredItems.map((item) => ({
-      id: item.id.videoId,
-      title: item.snippet.title,
-      artist: item.snippet.channelTitle,
-      thumbnail: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url || null,
-      publishedAt: item.snippet.publishedAt,
-      viewCount: viewCounts[item.id.videoId] || null,
-      durationSeconds: durations[item.id.videoId] ?? null,
-      source: 'youtube',
-    }));
+    const formattedItems = filteredItems.map((item) =>
+      normalizeSearchTrack({
+        id: item.id.videoId,
+        title: item.snippet.title,
+        artist: item.snippet.channelTitle,
+        thumbnail: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url || null,
+        publishedAt: item.snippet.publishedAt,
+        viewCount: viewCounts[item.id.videoId] || null,
+        durationSeconds: durations[item.id.videoId] ?? null,
+        source: 'youtube',
+      })
+    );
 
     const filtered = await filterYouTubeShorts(formattedItems.filter(aboveMinimumDuration));
     return {
@@ -160,30 +164,32 @@ async function queryYouTubeAPI(searchQuery, pageToken = '', order = 'relevance',
 /**
  * Fetch songs from YouTube Data API v3 with 2-tier fallback and soft filtering.
  */
-async function fetchFromYouTube(searchQuery, pageToken = '', order = 'relevance', maxResults = 5) {
+async function fetchFromYouTube(searchQuery, pageToken = '', order = 'relevance', maxResults = 5, filter = 'all') {
   // Tier 1: Search with music category (videoCategoryId = 10)
   const result1 = await queryYouTubeAPI(searchQuery, pageToken, order, maxResults, '10');
   if (!result1) return null;
 
   const tier1Filtered = filterMusicSongs(result1.items, searchQuery);
+  const tier1Ranked = rankSearchSongs(tier1Filtered, searchQuery, { order, filter });
   const nextPageToken = result1.nextPageToken || null;
   const prevPageToken = result1.prevPageToken || null;
   let shortsFilterComplete = result1.shortsFilterComplete;
 
-  let finalItems = [...tier1Filtered];
+  let finalItems = [...tier1Ranked];
   const threshold = Math.min(5, maxResults);
 
   // Tier 2 (Fallback): Only run when on first page (!pageToken), filtered results < threshold,
   // and Tier 1 filter completed cleanly (no probe timeout/budget exhaustion)
-  if (!pageToken && tier1Filtered.length < threshold && result1.shortsFilterComplete) {
+  if (!pageToken && tier1Ranked.length < threshold && result1.shortsFilterComplete) {
     console.log(`[YouTube Search] Tier 2 fallback triggered for query: "${searchQuery}"`);
     const fallbackQuery = `${searchQuery} official audio`;
     const result2 = await queryYouTubeAPI(fallbackQuery, '', order, maxResults, null);
     if (result2 && Array.isArray(result2.items)) {
       if (!result2.shortsFilterComplete) shortsFilterComplete = false;
       const tier2Filtered = filterMusicSongs(result2.items, searchQuery);
+      const tier2Ranked = rankSearchSongs(tier2Filtered, searchQuery, { order, filter });
       const seenIds = new Set(finalItems.map((item) => item.id));
-      for (const item of tier2Filtered) {
+      for (const item of tier2Ranked) {
         if (!seenIds.has(item.id)) {
           seenIds.add(item.id);
           finalItems.push(item);
@@ -192,10 +198,13 @@ async function fetchFromYouTube(searchQuery, pageToken = '', order = 'relevance'
     }
   }
 
-  // Safety fallback: only return unfiltered list when result after filtering (after both tiers) === 0.
-  // If 1-4 songs remain after filtering, keep those filtered songs.
+  // Safety fallback: rescue non-blacklisted long videos when both tiers yield 0 items,
+  // while never restoring BLACKLIST_REGEX items (trailers, reactions, podcasts, episodes).
   if (finalItems.length === 0 && result1.items.length > 0) {
-    finalItems = result1.items;
+    const nonBlacklisted = result1.items.filter(
+      (item) => !BLACKLIST_REGEX.test((item.rawTitle || item.title || '').normalize('NFC'))
+    );
+    finalItems = rankSearchSongs(nonBlacklisted, searchQuery, { order, filter });
   }
 
   return {
@@ -206,12 +215,21 @@ async function fetchFromYouTube(searchQuery, pageToken = '', order = 'relevance'
   };
 }
 
+function prepareCachedItems(songs, searchQuery, order, filter) {
+  const normalized = (songs || [])
+    .filter(aboveMinimumDuration)
+    .map((song) => (song.rawTitle ? song : normalizeSearchTrack(song)));
+  return filter && filter !== 'all'
+    ? rankSearchSongs(normalized, searchQuery, { order, filter })
+    : normalized;
+}
+
 /**
  * Read the one-hour MongoDB cache before contacting YouTube. Legacy entries
  * are filtered once without extending their expiry. Verified entries, including
  * successful empty results, need no further provider calls during that hour.
  */
-async function loadSongs(cacheKey, searchQuery, pageToken, order, maxResults) {
+async function loadSongs(cacheKey, searchQuery, pageToken, order, maxResults, filter = 'all') {
   let cached = null;
   let cacheAvailable = false;
   try {
@@ -234,10 +252,14 @@ async function loadSongs(cacheKey, searchQuery, pageToken, order, maxResults) {
         });
       } catch { console.warn('YouTube cache metadata update unavailable.'); }
     }
-    return { items: items.filter(aboveMinimumDuration), nextPageToken: cached.nextPageToken, prevPageToken: cached.prevPageToken };
+    return {
+      items: prepareCachedItems(items, searchQuery, order, filter),
+      nextPageToken: cached.nextPageToken,
+      prevPageToken: cached.prevPageToken,
+    };
   }
 
-  const result = await fetchFromYouTube(searchQuery, pageToken, order, maxResults);
+  const result = await fetchFromYouTube(searchQuery, pageToken, order, maxResults, filter);
   // A provider failure is not an empty result: fall back to stale cache if available,
   // or return an unavailable error indicator without caching an outage.
   if (!result) {
@@ -246,7 +268,7 @@ async function loadSongs(cacheKey, searchQuery, pageToken, order, maxResults) {
       const verified = cached.shortsFiltered && cached.shortsFilterVersion === SHORTS_FILTER_VERSION;
       const filtered = verified ? { items: cached.songs || [], complete: true } : await filterYouTubeShorts(cached.songs || []);
       return {
-        items: (filtered.items || []).filter(aboveMinimumDuration),
+        items: prepareCachedItems(filtered.items, searchQuery, order, filter),
         nextPageToken: cached.nextPageToken,
         prevPageToken: cached.prevPageToken,
         stale: true,
@@ -278,10 +300,10 @@ async function loadSongs(cacheKey, searchQuery, pageToken, order, maxResults) {
   return page;
 }
 
-export function getYouTubeSongs(searchQuery, pageToken = '', order = 'relevance', maxResults = 5) {
-  const cacheKey = buildCacheKey(searchQuery, order, maxResults, pageToken);
+export function getYouTubeSongs(searchQuery, pageToken = '', order = 'relevance', maxResults = 5, filter = 'all') {
+  const cacheKey = buildCacheKey(searchQuery, order, maxResults, pageToken, filter);
   if (inFlight.has(cacheKey)) return inFlight.get(cacheKey);
-  const request = loadSongs(cacheKey, searchQuery, pageToken, order, maxResults)
+  const request = loadSongs(cacheKey, searchQuery, pageToken, order, maxResults, filter)
     .finally(() => inFlight.delete(cacheKey));
   inFlight.set(cacheKey, request);
   return request;
