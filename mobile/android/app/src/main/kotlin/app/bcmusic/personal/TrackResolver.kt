@@ -55,8 +55,9 @@ class TrackResolver {
             if (canonical.provider != source.provider || !Regex("^[A-Za-z0-9_-]{1,128}$").matches(info.id)) {
                 throw SourceFailure("UNAVAILABLE", "Không đọc được danh tính bài hát.")
             }
+            val parsed = TrackTitleParser.parse(info.name.orEmpty(), info.uploaderName.orEmpty())
             val metadata = TrackMetadata("${source.provider}_${info.id}",
-                info.name.take(500), info.uploaderName.take(300), canonical.url,
+                parsed.title.take(500), parsed.artist.take(300), canonical.url,
                 source.provider, info.duration * 1000)
             return ResolvedTrack(
                 metadata = metadata,
