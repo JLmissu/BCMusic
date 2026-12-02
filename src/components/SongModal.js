@@ -147,7 +147,7 @@ export default function SongModal() {
                   startPlayback(viewingSong, viewingPlaylist);
                   closeModal();
                 }}
-                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[var(--action-bg)] px-5 py-3 font-bold text-[var(--action-text)] transition-[transform,opacity] hover:scale-[1.02] hover:opacity-92"
+                className="flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[var(--action-bg)] px-5 py-3 font-bold text-[var(--action-text)] transition-[transform,opacity] hover:scale-[1.02] hover:opacity-92"
               >
                 <Play fill="currentColor" size={20} />
                 {t.modal.playNow}

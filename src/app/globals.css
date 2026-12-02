@@ -13,7 +13,7 @@
   --surface-hover: #27272b;
   --border: rgba(255, 255, 255, 0.10);
   --border-strong: rgba(255, 255, 255, 0.26);
-  --player-bg: rgba(9, 9, 11, 0.96);
+  --player-bg: #09090b;
   --modal-bg: rgba(18, 18, 20, 0.98);
   --hero-glow-one: transparent;
   --hero-glow-two: transparent;
@@ -39,7 +39,7 @@
   --surface-hover: #e4e4e7;
   --border: rgba(24, 24, 27, 0.12);
   --border-strong: rgba(24, 24, 27, 0.28);
-  --player-bg: rgba(255, 255, 255, 0.96);
+  --player-bg: #ffffff;
   --modal-bg: rgba(255, 255, 255, 0.98);
   --hero-glow-one: transparent;
   --hero-glow-two: transparent;
@@ -1393,6 +1393,7 @@ select {
   color: var(--app-text);
   background: var(--player-bg);
   border-top: 1px solid var(--border);
+  isolation: isolate;
 }
 
 .player-progress-top {
@@ -2153,7 +2154,7 @@ select {
 .bottom-nav {
   background: var(--player-bg);
   border-top: 1px solid var(--border);
-  backdrop-filter: blur(22px);
+  isolation: isolate;
   padding: 0.35rem 0;
 }
 
@@ -3120,6 +3121,10 @@ select {
   outline: none;
   font-size: 0.875rem;
   color: var(--app-text);
+}
+
+.ytm-topbar-search-input::-webkit-search-cancel-button {
+  display: none;
 }
 
 .ytm-topbar-search-input::placeholder,

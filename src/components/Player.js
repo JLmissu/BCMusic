@@ -765,12 +765,9 @@ export default function Player() {
               )}
             </div>
             <div className="player-song-text">
-              <div className="player-title-marquee font-semibold text-[var(--app-text)]">
-                <div className="player-title-track">
-                  <span className="player-title-copy">{decodeSongTitle(currentSong.title)}</span>
-                  <span className="player-title-copy" aria-hidden="true">{decodeSongTitle(currentSong.title)}</span>
-                </div>
-              </div>
+              <p className="truncate text-sm font-semibold text-[var(--app-text)]">
+                {decodeSongTitle(currentSong.title)}
+              </p>
               <p className="muted-text truncate text-xs">
                 {decodeSongTitle(currentSong.artist)}
                 {isSoundCloud && (

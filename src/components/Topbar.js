@@ -31,7 +31,8 @@ function TopbarSearchInput({ initialQuery, language, router }) {
     <form onSubmit={handleSubmit} className="ytm-topbar-search" role="search">
       <Search size={17} strokeWidth={1.75} className="ytm-topbar-search-icon" aria-hidden="true" />
       <input
-        type="search"
+        type="text"
+        inputMode="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder={t.home.searchPlaceholder}

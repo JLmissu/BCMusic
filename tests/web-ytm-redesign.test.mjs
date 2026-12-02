@@ -178,16 +178,23 @@ test('NowPlayingPanel unifies Shuffle/Previous/Play/Next/Repeat controls with Pl
 });
 
 test('CSS and home page satisfy monochrome Graphite theme and ListenAgain placement without AI purple gradients', async () => {
-  const [globalsCss, discoveryCss, pageJs] = await Promise.all([
+  const [globalsCss, discoveryCss, pageJs, topbarJs, playerJs, songModalJs] = await Promise.all([
     readFile('src/app/globals.css', 'utf8'),
     readFile('src/components/discovery.css', 'utf8'),
     readFile('src/app/page.js', 'utf8'),
+    readFile('src/components/Topbar.js', 'utf8'),
+    readFile('src/components/Player.js', 'utf8'),
+    readFile('src/components/SongModal.js', 'utf8'),
   ]);
 
   assert.equal(globalsCss.includes('#ec4899'), false, 'globals.css must remove AI pink/magenta colors');
   assert.equal(globalsCss.includes('#8b5cf6'), false, 'globals.css must remove AI purple gradients');
   assert.equal(discoveryCss.includes('#ec4899'), false, 'discovery.css must remove AI pink accent');
   assert.ok(globalsCss.includes('.yt-thumb-fill'), 'globals.css must define .yt-thumb-fill for YouTube full-bleed thumbnails');
+  assert.ok(globalsCss.includes('--player-bg: #09090b;'), 'globals.css dark player bar must be opaque to avoid bleed-through');
+  assert.equal(topbarJs.includes('type="search"'), false, 'Topbar search input must avoid native Chromium duplicate clear button');
+  assert.equal(playerJs.includes('player-title-marquee'), false, 'Player bar must use clean single-line truncation instead of duplicate marquee copies');
+  assert.ok(songModalJs.includes('whitespace-nowrap'), 'SongModal primary play CTA must stay single-line');
 
   const listenPos = pageJs.indexOf('ListenAgainSection');
   const rankPos = pageJs.indexOf('LoadedRanking');
