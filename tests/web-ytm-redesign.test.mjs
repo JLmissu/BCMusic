@@ -551,3 +551,27 @@ test('NowPlayingPanel animates out with data-state="closing" before unmounting a
   assert.equal(find(tree, node => node.type === 'dialog').props['data-state'], 'open');
   harness.unmount();
 });
+
+test('AutoHideScrollbar hides native gutter and computes overlay thumb metrics accurately', async () => {
+  const [{ computeScrollbarMetrics }, globalsCss, shellJs] = await Promise.all([
+    loadModule('src/components/AutoHideScrollbar.js'),
+    readFile('src/app/globals.css', 'utf8'),
+    readFile('src/components/PersistentShell.js', 'utf8'),
+  ]);
+
+  assert.equal(computeScrollbarMetrics(0, 800, 900, 700).scrollable, false);
+  const top = computeScrollbarMetrics(0, 2400, 800, 600);
+  assert.equal(top.scrollable, true);
+  assert.equal(top.thumbHeight, 200);
+  assert.equal(top.thumbOffset, 0);
+
+  const bottom = computeScrollbarMetrics(1600, 2400, 800, 600);
+  assert.equal(bottom.thumbOffset, 400);
+
+  // Very long page still respects minimum 36px thumb height.
+  const tiny = computeScrollbarMetrics(5000, 50000, 800, 600);
+  assert.equal(tiny.thumbHeight, 36);
+
+  assert.ok(globalsCss.includes('html::-webkit-scrollbar') && globalsCss.includes('.page-overlay-scrollbar'), 'globals.css must hide native scrollbar gutter and style floating overlay scrollbar');
+  assert.ok(shellJs.includes('<AutoHideScrollbar />'), 'PersistentShell must mount AutoHideScrollbar globally');
+});

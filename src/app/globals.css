@@ -59,6 +59,13 @@
 html {
   min-height: 100%;
   background: var(--app-bg);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
 }
 
 body {
@@ -66,6 +73,69 @@ body {
   background: var(--app-bg);
   color: var(--app-text);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Floating auto-hide overlay scrollbar (zero gutter, visible only while scrolling) */
+.page-overlay-scrollbar {
+  position: fixed;
+  top: calc(var(--topbar-height) + 6px);
+  right: 3px;
+  bottom: 82px;
+  width: 10px;
+  z-index: 65;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+
+.page-overlay-scrollbar[data-visible="true"],
+.page-overlay-scrollbar[data-dragging="true"] {
+  opacity: 1;
+  transition: opacity 140ms ease;
+}
+
+.page-overlay-scrollbar-thumb {
+  width: 6px;
+  margin-left: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.38);
+  border: 1px solid rgba(0, 0, 0, 0.24);
+  pointer-events: none;
+  will-change: transform;
+  transition: background 150ms ease, width 150ms ease, margin-left 150ms ease;
+}
+
+.page-overlay-scrollbar[data-visible="true"] .page-overlay-scrollbar-thumb,
+.page-overlay-scrollbar[data-dragging="true"] .page-overlay-scrollbar-thumb {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.page-overlay-scrollbar-thumb:hover,
+.page-overlay-scrollbar[data-dragging="true"] .page-overlay-scrollbar-thumb {
+  width: 8px;
+  margin-left: 1px;
+  background: rgba(255, 255, 255, 0.64);
+}
+
+.page-overlay-scrollbar[data-dragging="true"] .page-overlay-scrollbar-thumb {
+  cursor: grabbing;
+}
+
+:root[data-theme="light"] .page-overlay-scrollbar-thumb {
+  background: rgba(17, 17, 19, 0.34);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+:root[data-theme="light"] .page-overlay-scrollbar-thumb:hover,
+:root[data-theme="light"] .page-overlay-scrollbar[data-dragging="true"] .page-overlay-scrollbar-thumb {
+  background: rgba(17, 17, 19, 0.56);
+}
+
+@media (pointer: coarse) {
+  .page-overlay-scrollbar {
+    display: none;
+  }
 }
 
 button,

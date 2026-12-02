@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useMusicStore } from '@/lib/store';
+import AutoHideScrollbar from '@/components/AutoHideScrollbar';
 import BottomNav from '@/components/BottomNav';
 import DynamicBackground from '@/components/DynamicBackground';
 import NowPlayingPanel from '@/components/NowPlayingPanel';
@@ -47,6 +48,7 @@ export default function PersistentShell({ children }) {
       <div className={`app-layout-main${sidebarExpanded ? ' app-layout-main--sidebar-expanded' : ''}`}>
         <PageMotion>{children}</PageMotion>
       </div>
+      <AutoHideScrollbar />
       <NowPlayingPanel />
       <Player />
       <SongModal />
