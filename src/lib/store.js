@@ -55,6 +55,8 @@ export const useSettingsStore = create(
       volume: 80,
       playbackRate: 1,
       crossfade: false,
+      dynamicBackground: true,
+      recentPlaylistIds: [],
       searchHistory: [],
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set({ theme: get().theme === 'dark' ? 'light' : 'dark' }),
@@ -62,6 +64,13 @@ export const useSettingsStore = create(
       setVolume: (volume) => set({ volume: Math.min(100, Math.max(0, Number(volume))) }),
       setPlaybackRate: (playbackRate) => set({ playbackRate: Number(playbackRate) }),
       setCrossfade: (crossfade) => set({ crossfade: Boolean(crossfade) }),
+      setDynamicBackground: (dynamicBackground) => set({ dynamicBackground: Boolean(dynamicBackground) }),
+      recordRecentPlaylist: (id) => {
+        const value = typeof id === 'string' ? id.trim() : '';
+        if (!value) return;
+        const prev = (get().recentPlaylistIds || []).filter((item) => item !== value);
+        set({ recentPlaylistIds: [value, ...prev].slice(0, 20) });
+      },
       addSearchHistory: (term) => {
         const trimmed = term.trim();
         if (!trimmed) return;
@@ -81,6 +90,8 @@ export const useSettingsStore = create(
         volume: state.volume,
         playbackRate: state.playbackRate,
         crossfade: state.crossfade,
+        dynamicBackground: state.dynamicBackground,
+        recentPlaylistIds: state.recentPlaylistIds,
         searchHistory: state.searchHistory,
       }),
     }

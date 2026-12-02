@@ -15,11 +15,13 @@ export default function SettingsPanel() {
     volume,
     playbackRate,
     crossfade,
+    dynamicBackground,
     setTheme,
     setLanguage,
     setVolume,
     setPlaybackRate,
     setCrossfade,
+    setDynamicBackground,
   } = useSettingsStore();
   const t = getDictionary(language);
 
@@ -58,7 +60,7 @@ export default function SettingsPanel() {
           <section className="settings-panel absolute right-0 top-14 z-[140] w-[min(22rem,calc(100vw-2rem))] rounded-3xl p-5 shadow-2xl">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.25em] text-pink-400">
+                <p className="text-sm font-semibold text-[var(--app-text)]">
                   {t.settings.title}
                 </p>
                 <p className="muted-text mt-1 text-sm">{t.settings.subtitle}</p>
@@ -76,7 +78,7 @@ export default function SettingsPanel() {
             <div className="space-y-5">
               <div className="surface-card rounded-2xl p-4">
                 <div className="mb-4 flex items-center gap-2 font-semibold">
-                  <Volume2 size={18} className="text-pink-400" />
+                  <Volume2 size={18} className="text-[var(--app-text)]" />
                   {t.settings.audio}
                 </div>
                 <label className="muted-text flex items-center justify-between text-sm">
@@ -105,7 +107,7 @@ export default function SettingsPanel() {
                         onClick={() => setPlaybackRate(rate)}
                         className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${
                           playbackRate === rate
-                            ? 'bg-pink-500 text-white shadow-lg shadow-pink-500/25'
+                            ? 'bg-[var(--action-bg)] text-[var(--action-text)]'
                             : 'bg-[var(--surface-strong)] text-[var(--muted-text)] hover:text-[var(--app-text)]'
                         }`}
                       >
@@ -115,8 +117,8 @@ export default function SettingsPanel() {
                   </div>
                 </div>
 
-                <div className="mt-4 border-t border-[var(--border-subtle)] pt-4">
-                  <label className="flex items-center justify-between cursor-pointer">
+                <div className="mt-4 border-t border-[var(--border)] pt-4">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
                     <div>
                       <div className="text-sm font-semibold">{language === 'vi' ? 'Chuyển bài mượt mà' : 'Crossfade (5s)'}</div>
                       <div className="muted-text text-xs">{language === 'vi' ? 'Giảm dần và tăng dần âm lượng 5 giây khi đổi bài' : 'Smooth 5s volume transition between tracks'}</div>
@@ -125,7 +127,22 @@ export default function SettingsPanel() {
                       type="checkbox"
                       checked={Boolean(crossfade)}
                       onChange={(event) => setCrossfade(event.target.checked)}
-                      className="music-checkbox h-5 w-5 rounded accent-pink-500 cursor-pointer"
+                      className="music-checkbox h-5 w-5 rounded accent-white cursor-pointer"
+                    />
+                  </label>
+                </div>
+
+                <div className="mt-4 border-t border-[var(--border)] pt-4">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <div>
+                      <div className="text-sm font-semibold">{t.settings.dynamicBackground}</div>
+                      <div className="muted-text text-xs">{t.settings.dynamicBackgroundDesc}</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={dynamicBackground !== false}
+                      onChange={(event) => setDynamicBackground(event.target.checked)}
+                      className="music-checkbox h-5 w-5 rounded accent-white cursor-pointer"
                     />
                   </label>
                 </div>

@@ -53,7 +53,22 @@ export const dictionaries = {
       language: 'Ngôn ngữ',
       vietnamese: 'Tiếng Việt',
       english: 'English',
+      dynamicBackground: 'Nền động theo bài hát',
+      dynamicBackgroundDesc: 'Hiển thị màu nền dịu đổi mượt theo ảnh bìa',
       saved: 'Tự lưu trên trình duyệt này.',
+    },
+    listenAgain: {
+      title: 'Nghe lại',
+      subtitle: 'Bài vừa nghe, bài đã thích và playlist của bạn',
+      tabs: {
+        all: 'Tất cả',
+        history: 'Đã nghe',
+        favorites: 'Đã tim',
+        playlists: 'Playlist',
+      },
+      playlistLabel: 'Playlist',
+      favoriteLabel: 'Đã thích',
+      historyLabel: 'Vừa nghe',
     },
     modal: {
       details: 'Thông tin bài hát',
@@ -100,6 +115,7 @@ export const dictionaries = {
       library: 'Thư viện',
       playlist: 'Playlist',
       soundcloud: 'SoundCloud',
+      toggleSidebar: 'Thu gọn / mở rộng menu',
     },
     searchPage: {
       title: 'Tìm kiếm',
@@ -268,7 +284,22 @@ export const dictionaries = {
       language: 'Language',
       vietnamese: 'Tiếng Việt',
       english: 'English',
+      dynamicBackground: 'Dynamic background',
+      dynamicBackgroundDesc: 'Tint the backdrop smoothly from the active cover',
       saved: 'Saved on this browser automatically.',
+    },
+    listenAgain: {
+      title: 'Listen again',
+      subtitle: 'Recently played tracks, favorites, and playlists',
+      tabs: {
+        all: 'All',
+        history: 'History',
+        favorites: 'Liked',
+        playlists: 'Playlists',
+      },
+      playlistLabel: 'Playlist',
+      favoriteLabel: 'Liked',
+      historyLabel: 'Recent',
     },
     modal: {
       details: 'Song details',
@@ -315,6 +346,7 @@ export const dictionaries = {
       library: 'Library',
       playlist: 'Playlist',
       soundcloud: 'SoundCloud',
+      toggleSidebar: 'Toggle navigation sidebar',
     },
     searchPage: {
       title: 'Search',
