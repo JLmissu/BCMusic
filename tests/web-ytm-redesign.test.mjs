@@ -235,3 +235,124 @@ test('CSS and home page satisfy monochrome Graphite theme, Dynamic Background vi
   const rankPos = pageJs.indexOf('LoadedRanking');
   assert.ok(listenPos > 0 && rankPos > listenPos, 'Home page must render ListenAgainSection above RankingSection');
 });
+
+test('safeBackgroundImageUrl allows https and raster data URLs and rejects unsafe schemes', async () => {
+  const { safeBackgroundImageUrl } = await loadModule('src/lib/url-policy.js');
+  assert.equal(safeBackgroundImageUrl('https://images.example.com/wall.jpg'), 'https://images.example.com/wall.jpg');
+  const tinyJpg = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  assert.equal(safeBackgroundImageUrl(tinyJpg), tinyJpg);
+  assert.equal(safeBackgroundImageUrl('http://insecure.example.com/wall.jpg'), null);
+  assert.equal(safeBackgroundImageUrl('javascript:alert(1)'), null);
+  assert.equal(safeBackgroundImageUrl('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='), null);
+  assert.equal(safeBackgroundImageUrl(`data:image/png;base64,${'A'.repeat(1_600_000)}`), null);
+});
+
+test('DynamicBackground renders custom background image mode with blur and dim controls', async () => {
+  const harness = createHookHarness();
+  let settings = {
+    dynamicBackground: true,
+    backgroundMode: 'custom',
+    customBackgroundImage: 'https://images.example.com/sky.jpg',
+    customBackgroundBlur: 24,
+    customBackgroundDim: 55,
+  };
+
+  const { default: DynamicBackground } = await loadModule('src/components/DynamicBackground.js', {
+    react: harness.react,
+    '@/lib/store': {
+      useMusicStore: selector => selector({ currentSong: null, ambientThumbnail: null }),
+      useSettingsStore: selector => selector(settings),
+    },
+  }, {
+    window: new EventTarget(),
+    document: Object.assign(new EventTarget(), { hidden: false }),
+    CustomEvent,
+  });
+
+  const tree = harness.render(DynamicBackground);
+  assert.equal(tree?.props['data-mode'], 'custom');
+  const img = find(tree, node => node.type === 'img');
+  assert.equal(img?.props.src, 'https://images.example.com/sky.jpg');
+  assert.ok(String(img?.props.style?.filter || '').includes('blur(24px)'));
+
+  settings = { ...settings, backgroundMode: 'off', dynamicBackground: false };
+  assert.equal(harness.render(DynamicBackground), null);
+  harness.unmount();
+});
+
+test('Topbar removes history button, restores search suggestions, and SettingsPageView applies custom wallpaper URL', async () => {
+  const [topbarJs, settingsPanelJs] = await Promise.all([
+    readFile('src/components/Topbar.js', 'utf8'),
+    readFile('src/components/SettingsPanel.js', 'utf8'),
+  ]);
+  assert.equal(topbarJs.includes('href="/history"'), false, 'Topbar must remove redundant history icon button');
+  assert.ok(topbarJs.includes('useSearchSuggestions'), 'Topbar must wire useSearchSuggestions');
+  assert.ok(topbarJs.includes('SearchSuggestionList'), 'Topbar must render SearchSuggestionList dropdown');
+  assert.ok(settingsPanelJs.includes('href="/settings"'), 'Settings trigger must link to dedicated /settings page');
+
+  const harness = createHookHarness();
+  const applied = [];
+  let cleared = 0;
+  const storeState = {
+    theme: 'dark',
+    language: 'vi',
+    volume: 80,
+    playbackRate: 1,
+    crossfade: false,
+    dynamicBackground: true,
+    backgroundMode: 'dynamic',
+    customBackgroundImage: '',
+    customBackgroundBlur: 18,
+    customBackgroundDim: 48,
+    searchHistory: ['cyberpunk'],
+    setTheme() {},
+    setLanguage() {},
+    setVolume() {},
+    setPlaybackRate() {},
+    setCrossfade() {},
+    setDynamicBackground() {},
+    setBackgroundMode() {},
+    setCustomBackgroundImage: url => { applied.push(url); storeState.customBackgroundImage = url; storeState.backgroundMode = 'custom'; },
+    clearCustomBackgroundImage: () => { cleared++; storeState.customBackgroundImage = ''; storeState.backgroundMode = 'dynamic'; },
+    setCustomBackgroundBlur() {},
+    setCustomBackgroundDim() {},
+    clearSearchHistory() {},
+  };
+
+  const { default: SettingsPageView } = await loadModule('src/components/SettingsPageView.js', {
+    react: harness.react,
+    'next/link': { default: ({ children, ...props }) => createElement('a', props, children) },
+    'next-auth/react': { useSession: () => ({ data: null }) },
+    '@/lib/store': { useSettingsStore: () => storeState },
+  });
+
+  let tree = harness.render(SettingsPageView);
+  assert.ok(textContent(tree).includes('Cài đặt'));
+  assert.ok(textContent(tree).includes('Ảnh nền tùy chỉnh'));
+
+  // Reject unsafe URL with inline error.
+  const urlInput = find(tree, node => node.type === 'input' && node.props.inputMode === 'url');
+  assert.ok(urlInput);
+  urlInput.props.onChange({ target: { value: 'javascript:alert(1)' } });
+  tree = harness.render(SettingsPageView);
+  const urlForm = find(tree, node => node.type === 'form');
+  urlForm.props.onSubmit({ preventDefault() {} });
+  tree = harness.render(SettingsPageView);
+  assert.equal(applied.length, 0);
+  assert.ok(find(tree, node => node.props?.role === 'alert'));
+
+  // Apply valid HTTPS wallpaper URL and then clear it.
+  find(tree, node => node.type === 'input' && node.props.inputMode === 'url').props.onChange({
+    target: { value: 'https://images.example.com/bg.webp' },
+  });
+  tree = harness.render(SettingsPageView);
+  find(tree, node => node.type === 'form').props.onSubmit({ preventDefault() {} });
+  tree = harness.render(SettingsPageView);
+  assert.deepEqual(applied, ['https://images.example.com/bg.webp']);
+
+  const removeBtn = find(tree, node => node.type === 'button' && textContent(node).includes('Xóa ảnh nền'));
+  assert.ok(removeBtn);
+  removeBtn.props.onClick();
+  assert.equal(cleared, 1);
+  harness.unmount();
+});

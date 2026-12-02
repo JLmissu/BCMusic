@@ -2,12 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import { useMusicStore, useSettingsStore } from '@/lib/store';
+import { safeBackgroundImageUrl } from '@/lib/url-policy';
 
 export default function DynamicBackground() {
   const currentThumb = useMusicStore((state) => state.currentSong?.thumbnail || null);
   const ambientThumb = useMusicStore((state) => state.ambientThumbnail || null);
   const songId = useMusicStore((state) => state.currentSong?.id || null);
   const dynamicBackground = useSettingsStore((state) => state.dynamicBackground);
+  const backgroundMode = useSettingsStore((state) => state.backgroundMode);
+  const customBackgroundImage = useSettingsStore((state) => state.customBackgroundImage);
+  const customBackgroundBlur = useSettingsStore((state) => state.customBackgroundBlur);
+  const customBackgroundDim = useSettingsStore((state) => state.customBackgroundDim);
+
   const [playing, setPlaying] = useState(false);
   const [eventThumb, setEventThumb] = useState(null);
   const [hidden, setHidden] = useState(() => (typeof document !== 'undefined' ? Boolean(document.hidden) : false));
@@ -50,12 +56,45 @@ export default function DynamicBackground() {
     return () => clearTimeout(timer);
   }, [layers.previous, layers.active]);
 
-  if (dynamicBackground === false || !thumbnail) return null;
+  const effectiveMode = backgroundMode || (dynamicBackground === false ? 'off' : 'dynamic');
+  if (effectiveMode === 'off' || dynamicBackground === false) return null;
+
+  const customSrc = effectiveMode === 'custom' ? safeBackgroundImageUrl(customBackgroundImage) : null;
+  if (customSrc) {
+    const blur = Number.isFinite(Number(customBackgroundBlur))
+      ? Math.min(80, Math.max(0, Number(customBackgroundBlur)))
+      : 18;
+    const dim = Number.isFinite(Number(customBackgroundDim))
+      ? Math.min(85, Math.max(15, Number(customBackgroundDim)))
+      : 48;
+    return (
+      <div className="dynamic-bg-root dynamic-bg-root--custom" data-mode="custom" data-active="false" aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={customSrc}
+          alt=""
+          decoding="async"
+          draggable={false}
+          className="dynamic-bg-custom-img"
+          style={{
+            filter: `blur(${blur}px) saturate(1.08)`,
+            transform: `scale(${(1 + blur * 0.0028).toFixed(3)})`,
+          }}
+        />
+        <div
+          className="dynamic-bg-custom-scrim"
+          style={{ background: `rgba(9, 10, 14, ${(dim / 100).toFixed(2)})` }}
+        />
+      </div>
+    );
+  }
+
+  if (!thumbnail) return null;
 
   const isAnimating = playing && !hidden;
 
   return (
-    <div className="dynamic-bg-root" data-active={String(isAnimating)} aria-hidden="true">
+    <div className="dynamic-bg-root" data-mode="dynamic" data-active={String(isAnimating)} aria-hidden="true">
       {layers.previous && (
         // eslint-disable-next-line @next/next/no-img-element
         <img

@@ -33,6 +33,20 @@ export function safeHttpsUrl(value) {
   return url ? url.toString() : null;
 }
 
+const MAX_DATA_IMAGE_LENGTH = 1_500_000;
+const SAFE_RASTER_DATA_IMAGE = /^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+
+// Safe custom wallpaper source: https URL or compressed raster data URL (blocks svg/javascript/http).
+export function safeBackgroundImageUrl(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('data:')) {
+    return trimmed.length <= MAX_DATA_IMAGE_LENGTH && SAFE_RASTER_DATA_IMAGE.test(trimmed) ? trimmed : null;
+  }
+  return safeHttpsUrl(trimmed);
+}
+
 export function safeSourceUrl(value) {
   const url = parseHttpsUrl(value);
   return url && SOURCE_HOSTS.has(url.hostname) ? url.toString() : null;

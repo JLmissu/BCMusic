@@ -8,6 +8,7 @@ import { artworkImageClass } from '@/lib/artwork';
 import { getDictionary } from '@/lib/i18n';
 import { decodeSongTitle } from '@/lib/song-title';
 import { useMusicStore, useSettingsStore } from '@/lib/store';
+import { safeBackgroundImageUrl } from '@/lib/url-policy';
 import LyricsPanel from '@/components/LyricsPanel';
 import NowPlayingDetails from '@/components/NowPlayingDetails';
 
@@ -19,6 +20,9 @@ export default function NowPlayingPanel() {
   } = useMusicStore();
   const language = useSettingsStore(state => state.language);
   const dynamicBackground = useSettingsStore(state => state.dynamicBackground);
+  const backgroundMode = useSettingsStore(state => state.backgroundMode);
+  const customBackgroundImage = useSettingsStore(state => state.customBackgroundImage);
+  const customBackgroundBlur = useSettingsStore(state => state.customBackgroundBlur);
   const t = getDictionary(language);
   const vi = language === 'vi';
   const [view, setView] = useState('lyrics');
@@ -120,14 +124,35 @@ export default function NowPlayingPanel() {
   ];
   const close = () => setNowPlayingOpen(false);
 
+  const bgMode = backgroundMode || (dynamicBackground === false ? 'off' : 'dynamic');
+  const customBgSrc = bgMode === 'custom' ? safeBackgroundImageUrl(customBackgroundImage) : null;
+  const customBlur = Math.max(12, Math.min(80, Number(customBackgroundBlur) || 18));
+
   return (
     <dialog ref={dialog} className="focus-player" aria-label={vi ? 'Trình phát nhạc' : 'Music player'}
       data-playing={String(isPlaying && !tabHidden)}
       onCancel={event => { event.preventDefault(); close(); }}>
-      {dynamicBackground !== false && (
+      {bgMode !== 'off' && dynamicBackground !== false && (
         <div className="focus-player-background" aria-hidden="true">
-          {bgLayers.previous && <Image key={`prev-${bgLayers.previous}`} src={bgLayers.previous} alt="" fill sizes="640px" className="focus-background-image focus-background-image--previous" />}
-          {bgLayers.active && <Image key={`curr-${bgLayers.active}`} src={bgLayers.active} alt="" fill sizes="640px" className="focus-background-image focus-background-image--current" />}
+          {customBgSrc ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={customBgSrc}
+              alt=""
+              decoding="async"
+              draggable={false}
+              className="dynamic-bg-custom-img"
+              style={{
+                filter: `blur(${customBlur}px) saturate(1.12)`,
+                transform: `scale(${(1 + customBlur * 0.0028).toFixed(3)})`,
+              }}
+            />
+          ) : (
+            <>
+              {bgLayers.previous && <Image key={`prev-${bgLayers.previous}`} src={bgLayers.previous} alt="" fill sizes="640px" className="focus-background-image focus-background-image--previous" />}
+              {bgLayers.active && <Image key={`curr-${bgLayers.active}`} src={bgLayers.active} alt="" fill sizes="640px" className="focus-background-image focus-background-image--current" />}
+            </>
+          )}
         </div>
       )}
       <div className="focus-player-shade" aria-hidden="true" />

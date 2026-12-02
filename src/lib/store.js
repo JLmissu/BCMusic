@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { safeBackgroundImageUrl } from './url-policy.js';
 
 export const useMusicStore = create((set, get) => ({
   currentSong: null,
@@ -58,6 +59,10 @@ export const useSettingsStore = create(
       playbackRate: 1,
       crossfade: false,
       dynamicBackground: true,
+      backgroundMode: 'dynamic',
+      customBackgroundImage: '',
+      customBackgroundBlur: 18,
+      customBackgroundDim: 48,
       recentPlaylistIds: [],
       searchHistory: [],
       setTheme: (theme) => set({ theme }),
@@ -66,7 +71,35 @@ export const useSettingsStore = create(
       setVolume: (volume) => set({ volume: Math.min(100, Math.max(0, Number(volume))) }),
       setPlaybackRate: (playbackRate) => set({ playbackRate: Number(playbackRate) }),
       setCrossfade: (crossfade) => set({ crossfade: Boolean(crossfade) }),
-      setDynamicBackground: (dynamicBackground) => set({ dynamicBackground: Boolean(dynamicBackground) }),
+      setDynamicBackground: (dynamicBackground) => set((state) => ({
+        dynamicBackground: Boolean(dynamicBackground),
+        backgroundMode: dynamicBackground ? (state.backgroundMode === 'off' ? 'dynamic' : state.backgroundMode) : 'off',
+      })),
+      setBackgroundMode: (mode) => {
+        const next = ['dynamic', 'custom', 'off'].includes(mode) ? mode : 'dynamic';
+        set({ backgroundMode: next, dynamicBackground: next !== 'off' });
+      },
+      setCustomBackgroundImage: (url) => {
+        const clean = safeBackgroundImageUrl(url) || '';
+        set((state) => ({
+          customBackgroundImage: clean,
+          ...(clean
+            ? { backgroundMode: 'custom', dynamicBackground: true }
+            : state.backgroundMode === 'custom'
+              ? { backgroundMode: 'dynamic', dynamicBackground: true }
+              : {}),
+        }));
+      },
+      clearCustomBackgroundImage: () => set((state) => ({
+        customBackgroundImage: '',
+        backgroundMode: state.backgroundMode === 'custom' ? 'dynamic' : state.backgroundMode,
+      })),
+      setCustomBackgroundBlur: (blur) => set({
+        customBackgroundBlur: Math.min(80, Math.max(0, Math.round(Number(blur) || 0))),
+      }),
+      setCustomBackgroundDim: (dim) => set({
+        customBackgroundDim: Math.min(85, Math.max(15, Math.round(Number(dim) || 48))),
+      }),
       recordRecentPlaylist: (id) => {
         const value = typeof id === 'string' ? id.trim() : '';
         if (!value) return;
@@ -93,6 +126,10 @@ export const useSettingsStore = create(
         playbackRate: state.playbackRate,
         crossfade: state.crossfade,
         dynamicBackground: state.dynamicBackground,
+        backgroundMode: state.backgroundMode,
+        customBackgroundImage: state.customBackgroundImage,
+        customBackgroundBlur: state.customBackgroundBlur,
+        customBackgroundDim: state.customBackgroundDim,
         recentPlaylistIds: state.recentPlaylistIds,
         searchHistory: state.searchHistory,
       }),
