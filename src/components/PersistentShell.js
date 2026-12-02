@@ -1,18 +1,21 @@
 "use client";
 
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useMusicStore } from '@/lib/store';
 import BottomNav from '@/components/BottomNav';
+import DynamicBackground from '@/components/DynamicBackground';
 import NowPlayingPanel from '@/components/NowPlayingPanel';
 import Player from '@/components/Player';
 import Sidebar from '@/components/Sidebar';
 import SongModal from '@/components/SongModal';
 import PageMotion from '@/components/PageMotion';
+import Topbar from '@/components/Topbar';
 
 export default function PersistentShell({ children }) {
   const { data: session } = useSession();
   const setFavorites = useMusicStore((state) => state.setFavorites);
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const userId = session?.user?.id;
 
   useEffect(() => {
@@ -35,8 +38,13 @@ export default function PersistentShell({ children }) {
 
   return (
     <>
-      <Sidebar />
-      <div className="app-layout-main">
+      <DynamicBackground />
+      <Topbar
+        sidebarExpanded={sidebarExpanded}
+        onToggleSidebar={() => setSidebarExpanded((value) => !value)}
+      />
+      <Sidebar expanded={sidebarExpanded} />
+      <div className={`app-layout-main${sidebarExpanded ? ' app-layout-main--sidebar-expanded' : ''}`}>
         <PageMotion>{children}</PageMotion>
       </div>
       <NowPlayingPanel />

@@ -9,14 +9,14 @@ import { Check, ChevronDown, ChevronUp, Globe, ListMusic, ListPlus, Lock, Pencil
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import SettingsPanel from '@/components/SettingsPanel';
-import AuthModal from '@/components/AuthModal';
+import { artworkImageClass } from '@/lib/artwork';
 import { formatDateTime, getDictionary } from '@/lib/i18n';
 import { useMusicStore, useSettingsStore } from '@/lib/store';
 
 export default function PlaylistPage() {
   const { data: session } = useSession();
   const language = useSettingsStore((state) => state.language);
+  const recordRecentPlaylist = useSettingsStore((state) => state.recordRecentPlaylist);
   const { startPlayback, setViewingSong, enqueueSong } = useMusicStore();
   const t = getDictionary(language);
 
@@ -173,30 +173,24 @@ export default function PlaylistPage() {
 
   const handlePlayAll = (playlist) => {
     if (!playlist.songs.length) return;
+    recordRecentPlaylist?.(playlist.id);
     startPlayback(playlist.songs[0], playlist.songs);
   };
 
   return (
     <main className="app-shell relative pb-8">
-      <header className="px-4 pt-10 sm:px-8 sm:pt-12">
+      <header className="px-4 pt-8 sm:px-8 sm:pt-10">
         <div className="mx-auto max-w-screen-xl">
           <div className="relative flex flex-col items-center text-center">
-            <div className="absolute right-0 top-0 flex items-center gap-2">
-              <div className="md:hidden header-auth-wrapper">
-                <AuthModal />
-              </div>
-              <SettingsPanel />
-            </div>
-
-            <div className="mb-5 flex flex-col items-center gap-4 sm:flex-row">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-500/15 text-purple-400">
-                <ListMusic size={28} />
+            <div className="mb-4 flex flex-col items-center gap-4 sm:flex-row">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface-strong)] text-[var(--app-text)]">
+                <ListMusic size={26} />
               </div>
               <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.42em] text-purple-400">
+                <p className="mb-1 text-xs font-medium text-[var(--muted-text)]">
                   {t.common.brand}
                 </p>
-                <h1 className="bg-gradient-to-r from-purple-400 to-pink-500 bg-clip-text text-4xl font-extrabold text-transparent sm:text-5xl">
+                <h1 className="text-3xl font-bold tracking-tight text-[var(--app-text)] sm:text-4xl">
                   {t.playlist.title}
                 </h1>
               </div>
@@ -220,7 +214,7 @@ export default function PlaylistPage() {
           <button
             type="submit"
             disabled={!newName.trim()}
-            className="search-submit-button flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold text-white disabled:opacity-40"
+            className="search-submit-button flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold disabled:opacity-40"
           >
             <Plus size={18} />
             {t.playlist.create}
@@ -228,7 +222,7 @@ export default function PlaylistPage() {
         </form>
 
         {notice && (
-          <p role="status" className="mb-4 rounded-xl bg-purple-500/15 px-4 py-2 text-center text-sm font-semibold text-purple-300">
+          <p role="status" className="mb-4 rounded-xl border border-[var(--border)] bg-[var(--surface-strong)] px-4 py-2 text-center text-sm font-semibold text-[var(--app-text)]">
             {notice}
           </p>
         )}
@@ -240,7 +234,7 @@ export default function PlaylistPage() {
           </div>
         ) : playlists.length === 0 ? (
           <div className="surface-card rounded-3xl p-10 text-center">
-            <p className="mb-2 text-xl font-bold text-purple-400">{t.playlist.emptyTitle}</p>
+            <p className="mb-2 text-xl font-bold text-[var(--app-text)]">{t.playlist.emptyTitle}</p>
             <p className="muted-text">{t.playlist.emptyDescription}</p>
           </div>
         ) : (
@@ -290,11 +284,11 @@ export default function PlaylistPage() {
                         <button
                           type="button"
                           onClick={() => handlePlayAll(pl)}
-                          className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-r from-purple-500 to-pink-600 text-white transition hover:scale-105"
+                          className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--action-bg)] text-[var(--action-text)] transition-transform hover:scale-105"
                           aria-label={t.playlist.playAll}
                           title={t.playlist.playAll}
                         >
-                          <Play fill="white" size={18} />
+                          <Play fill="currentColor" size={18} />
                         </button>
                       )}
                       <button
@@ -309,7 +303,7 @@ export default function PlaylistPage() {
                       <button
                         type="button"
                         onClick={() => handleTogglePublic(pl)}
-                        className={`flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-[var(--surface-hover)] ${pl.isPublic ? 'text-cyan-400' : 'text-[var(--muted-text)] hover:text-[var(--app-text)]'}`}
+                        className={`flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-[var(--surface-hover)] ${pl.isPublic ? 'text-[var(--app-text)] bg-[var(--surface-strong)]' : 'text-[var(--muted-text)] hover:text-[var(--app-text)]'}`}
                         aria-label={pl.isPublic ? t.playlist.makePrivate : t.playlist.makePublic}
                         aria-pressed={Boolean(pl.isPublic)}
                         title={pl.isPublic ? t.playlist.makePrivate : t.playlist.makePublic}
@@ -364,14 +358,14 @@ export default function PlaylistPage() {
                               key={song.id}
                               className="group flex items-center gap-3 rounded-2xl p-3 transition hover:bg-[var(--surface-hover)]"
                             >
-                              <div className="relative h-12 w-20 flex-shrink-0 overflow-hidden rounded-xl bg-[var(--surface-strong)]">
+                              <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl bg-[var(--surface-strong)]">
                                 {song.thumbnail && (
                                   <Image
                                     src={song.thumbnail}
                                     alt=""
                                     fill
-                                    sizes="80px"
-                                    className="object-cover"
+                                    sizes="48px"
+                                    className={artworkImageClass(song.thumbnail, 'object-cover')}
                                   />
                                 )}
                               </div>
@@ -382,7 +376,7 @@ export default function PlaylistPage() {
                                   className="text-left"
                                 >
                                   <p
-                                    className="line-clamp-1 text-sm font-semibold transition-colors group-hover:text-pink-400">{decodeSongTitle(song.title)}</p>
+                                    className="line-clamp-1 text-sm font-semibold text-[var(--app-text)] transition-colors">{decodeSongTitle(song.title)}</p>
                                 </button>
                                 <p className="muted-text truncate text-xs">{song.artist}</p>
                               </div>
@@ -419,6 +413,7 @@ export default function PlaylistPage() {
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    recordRecentPlaylist?.(pl.id);
                                     startPlayback(song, pl.songs);
                                   }}
                                   className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--muted-text)] opacity-0 transition hover:text-[var(--app-text)] group-hover:opacity-100"

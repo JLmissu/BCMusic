@@ -64,9 +64,10 @@ test('ListenAgainSection displays history, favorites, and playlists above rankin
   ];
   const history = [{ id: 'hist-1', title: 'History Track', artist: 'Artist H', thumbnail: 'https://i.ytimg.com/vi/hist1/hqdefault.jpg' }];
 
+  const MockImage = props => createElement('img', props);
   const { default: ListenAgainSection } = await loadModule('src/components/ListenAgainSection.js', {
     react: harness.react,
-    'next/image': { default: props => createElement('img', props) },
+    'next/image': { default: MockImage },
     'next/link': { default: ({ children, ...props }) => createElement('a', props, children) },
     '@/lib/store': {
       useMusicStore: selector => selector({
@@ -104,7 +105,7 @@ test('ListenAgainSection displays history, favorites, and playlists above rankin
   assert.ok(text.indexOf('Recent Mix') < text.indexOf('Older Mix'));
 
   // hqdefault.jpg thumbnails get yt-thumb-fill so YouTube 4:3 black bars are cropped.
-  const hqImages = findAll(tree, node => node.type === 'img' && node.props.src?.includes('hqdefault.jpg'));
+  const hqImages = findAll(tree, node => (node.type === 'img' || node.type === MockImage) && node.props.src?.includes('hqdefault.jpg'));
   assert.ok(hqImages.length >= 1);
   assert.ok(hqImages.every(img => String(img.props.className || '').includes('yt-thumb-fill')));
 
@@ -127,6 +128,7 @@ test('NowPlayingPanel unifies Shuffle/Previous/Play/Next/Repeat controls with Pl
   const harness = createHookHarness();
   const browser = new EventTarget();
   let shuffled = 0;
+  const MockImage = props => createElement('img', props);
   const currentSong = {
     id: 'cyber',
     title: 'I Really Want to Stay at Your House',
@@ -153,7 +155,7 @@ test('NowPlayingPanel unifies Shuffle/Previous/Play/Next/Repeat controls with Pl
       useSettingsStore: selector => selector({ language: 'vi', volume: 80, dynamicBackground: true }),
     },
     'next-auth/react': { useSession: () => ({ data: null }) },
-    'next/image': { default: props => createElement('img', props) },
+    'next/image': { default: MockImage },
   }, {
     window: browser,
     document: Object.assign(new EventTarget(), { hidden: false, body: { style: {} } }),
@@ -169,7 +171,7 @@ test('NowPlayingPanel unifies Shuffle/Previous/Play/Next/Repeat controls with Pl
   const playBtn = find(tree, node => node.type === 'button' && node.props.className?.includes('focus-play-button'));
   assert.ok(playBtn, 'NowPlayingPanel must keep white circular play button');
 
-  const coverImg = find(tree, node => node.type === 'img' && node.props.className?.includes('focus-cover-image'));
+  const coverImg = find(tree, node => (node.type === 'img' || node.type === MockImage) && node.props.className?.includes('focus-cover-image'));
   assert.ok(coverImg);
   assert.ok(coverImg.props.className.includes('yt-thumb-fill'), 'NowPlaying artwork must crop letterboxed YouTube bars');
   harness.unmount();

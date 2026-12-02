@@ -1,7 +1,6 @@
 "use client";
 
 import { Home, Library, Search, CloudDownload, ListMusic, Sparkles } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getDictionary } from '@/lib/i18n';
@@ -17,7 +16,7 @@ const sidebarItems = [
   { key: 'soundcloud', href: '/soundcloud', icon: CloudDownload },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ expanded = false }) {
   const pathname = usePathname();
   const language = useSettingsStore((state) => state.language);
   const t = getDictionary(language);
@@ -28,20 +27,7 @@ export default function Sidebar() {
   };
 
   return (
-    <nav className="sidebar" aria-label="Main navigation">
-      {/* Logo */}
-      <Link href="/" className="sidebar-logo">
-        <div className="sidebar-logo-img">
-          <Image
-            src="/logo.jpg"
-            alt="BCMusic Logo"
-            width={36}
-            height={36}
-            className="h-full w-full object-cover"
-          />
-        </div>
-      </Link>
-
+    <nav className={`sidebar${expanded ? ' is-expanded' : ''}`} aria-label="Main navigation">
       {/* Nav Items */}
       <div className="sidebar-nav-items">
         {sidebarItems.map((item) => {
@@ -54,8 +40,9 @@ export default function Sidebar() {
               href={item.href}
               className={`sidebar-nav-item ${active ? 'is-active' : ''}`}
               aria-current={active ? 'page' : undefined}
+              title={t.sidebar[item.key]}
             >
-              <Icon size={22} strokeWidth={active ? 2.2 : 1.6} />
+              <Icon size={20} strokeWidth={active ? 2.1 : 1.65} />
               <span className="sidebar-nav-label">{t.sidebar[item.key]}</span>
             </Link>
           );

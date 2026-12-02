@@ -3,6 +3,7 @@ import { SongRowSection } from "@/components/DualViewSection";
 import GenreExplorer from "@/components/GenreExplorer";
 import HomeEmptyState from "@/components/HomeEmptyState";
 import HomeHeader from "@/components/HomeHeader";
+import ListenAgainSection from "@/components/ListenAgainSection";
 import PaginationControls from "@/components/PaginationControls";
 import RankingSection from "@/components/RankingSection";
 import SongCard from "@/components/SongCard";
@@ -92,11 +93,14 @@ export default async function Home({ searchParams }) {
         currentSearch={currentSearch}
       />
 
-      {/* Ranking — only when not searching and on first page */}
+      {/* Listen Again + Ranking — only when not searching and on first page */}
       {!isSearchMode && !currentToken && (
-        <Suspense key={`ranking:${currentQuery}`} fallback={<RankingSection songs={[]} genreKey={genreKey} isLoading />}>
-          <LoadedRanking result={rankingResult} genreKey={genreKey} />
-        </Suspense>
+        <>
+          <ListenAgainSection />
+          <Suspense key={`ranking:${currentQuery}`} fallback={<RankingSection songs={[]} genreKey={genreKey} isLoading />}>
+            <LoadedRanking result={rankingResult} genreKey={genreKey} />
+          </Suspense>
+        </>
       )}
 
       <section className="mx-auto px-4 sm:px-8" style={{ maxWidth: '80rem' }}>
