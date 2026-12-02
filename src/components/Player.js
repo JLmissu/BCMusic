@@ -139,11 +139,14 @@ export default function Player() {
     return () => window.removeEventListener('bcmusic:requestplaystate', broadcast);
   }, [isPlaying, currentSong?.id]);
 
-  // Broadcast time updates to NowPlayingPanel
+  // Broadcast time updates to NowPlayingPanel (including immediate sync when overlay opens)
   useEffect(() => {
-    window.dispatchEvent(
+    const broadcastTime = () => window.dispatchEvent(
       new CustomEvent('bcmusic:timeupdate', { detail: { songId: lastSongIdRef.current, currentTime, duration } })
     );
+    broadcastTime();
+    window.addEventListener('bcmusic:requestplaystate', broadcastTime);
+    return () => window.removeEventListener('bcmusic:requestplaystate', broadcastTime);
   }, [currentTime, duration, currentSong?.id]);
 
   // Listen for seek commands from NowPlayingPanel
@@ -224,24 +227,31 @@ export default function Player() {
 
   // ─── YouTube: Time tracking ────────────────────────────
   useEffect(() => {
-    if (isSoundCloud) return;
-    let interval;
+    if (isSoundCloud || !isPlaying) return undefined;
+    let cancelled = false;
 
-    if (isPlaying) {
-      interval = setInterval(async () => {
-        if (ytPlayerRef.current && typeof ytPlayerRef.current.getCurrentTime === 'function') {
-          try {
-            const time = await ytPlayerRef.current.getCurrentTime();
-            const videoDuration = await ytPlayerRef.current.getDuration();
-            if (time !== undefined) setCurrentTime(time);
-            if (videoDuration !== undefined) setDuration(videoDuration);
-          } catch {
-          }
+    const syncTime = async () => {
+      if (ytPlayerRef.current && typeof ytPlayerRef.current.getCurrentTime === 'function') {
+        try {
+          const time = await ytPlayerRef.current.getCurrentTime();
+          const videoDuration = typeof ytPlayerRef.current.getDuration === 'function'
+            ? await ytPlayerRef.current.getDuration()
+            : undefined;
+          if (cancelled) return;
+          if (typeof time === 'number' && Number.isFinite(time)) setCurrentTime(time);
+          if (typeof videoDuration === 'number' && videoDuration > 0) setDuration(videoDuration);
+        } catch {
         }
-      }, 1000);
-    }
+      }
+    };
 
-    return () => clearInterval(interval);
+    syncTime();
+    const interval = setInterval(syncTime, 150);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
   }, [isPlaying, isSoundCloud]);
 
   // ─── SoundCloud: Load Widget API script ────────────────

@@ -376,3 +376,93 @@ test('Topbar removes history button, restores search suggestions, and SettingsPa
   assert.equal(cleared, 1);
   harness.unmount();
 });
+
+test('highResYouTubeCandidates upgrades 11-char YouTube covers with graceful fallback in NowPlayingPanel', async () => {
+  const { highResYouTubeCandidates } = await loadModule('src/lib/artwork.js');
+  assert.deepEqual(
+    [...highResYouTubeCandidates('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg')],
+    [
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/sddefault.jpg',
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    ]
+  );
+  assert.deepEqual(
+    [...highResYouTubeCandidates('https://i.ytimg.com/vi/dQw4w9WgXcQ/sddefault.jpg')],
+    [
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/sddefault.jpg',
+    ]
+  );
+  assert.deepEqual(
+    [...highResYouTubeCandidates('https://i1.sndcdn.com/artworks-123-t500x500.jpg')],
+    ['https://i1.sndcdn.com/artworks-123-t500x500.jpg']
+  );
+
+  const harness = createHookHarness();
+  const browser = new EventTarget();
+  const MockImage = props => createElement('img', props);
+  const currentSong = {
+    id: 'dQw4w9WgXcQ',
+    title: 'Sharp Cover Track',
+    artist: 'Artist',
+    thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+  };
+  const { default: Panel } = await loadModule('src/components/NowPlayingPanel.js', {
+    react: harness.react,
+    '@/lib/store': {
+      useMusicStore: () => ({
+        currentSong,
+        nowPlayingOpen: true,
+        favorites: [],
+        playlist: [currentSong],
+        setNowPlayingOpen() {},
+        startPlayback() {},
+        addFavorite() {},
+        removeFavorite() {},
+      }),
+      useSettingsStore: selector => selector({ language: 'vi', dynamicBackground: true }),
+    },
+    'next-auth/react': { useSession: () => ({ data: null }) },
+    'next/image': { default: MockImage },
+  }, {
+    window: browser,
+    document: Object.assign(new EventTarget(), { hidden: false, body: { style: {} } }),
+    CustomEvent,
+  });
+
+  let tree = harness.render(Panel);
+  let coverImg = find(tree, node => (node.type === 'img' || node.type === MockImage) && node.props.className?.includes('focus-cover-image'));
+  assert.equal(coverImg.props.src, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg');
+  assert.equal(coverImg.props.className.includes('yt-thumb-fill'), false, '16:9 maxresdefault should not apply 4:3 letterbox zoom');
+
+  // Simulate YouTube 120x90 stub load -> falls back to sddefault with letterbox crop.
+  coverImg.props.onLoad({ currentTarget: { naturalWidth: 120 } });
+  tree = harness.render(Panel);
+  coverImg = find(tree, node => (node.type === 'img' || node.type === MockImage) && node.props.className?.includes('focus-cover-image'));
+  assert.equal(coverImg.props.src, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/sddefault.jpg');
+  assert.equal(coverImg.props.className.includes('yt-thumb-fill'), true);
+
+  // Simulate error on sddefault -> falls back to original hqdefault.
+  coverImg.props.onError();
+  tree = harness.render(Panel);
+  coverImg = find(tree, node => (node.type === 'img' || node.type === MockImage) && node.props.className?.includes('focus-cover-image'));
+  assert.equal(coverImg.props.src, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+  harness.unmount();
+});
+
+test('YouTube API requests snippet thumbnails, NowPlaying reading pane has frosted box & wider artwork, and synced lyrics poll tightly', async () => {
+  const [youtubeJs, nowPlayingCss, playerJs, lyricsPanelJs] = await Promise.all([
+    readFile('src/lib/youtube.js', 'utf8'),
+    readFile('src/components/now-playing.css', 'utf8'),
+    readFile('src/components/Player.js', 'utf8'),
+    readFile('src/components/LyricsPanel.js', 'utf8'),
+  ]);
+
+  assert.ok(youtubeJs.includes('part=snippet,statistics,contentDetails'), 'youtube.js must request snippet thumbnails at 0 extra quota');
+  assert.ok(youtubeJs.includes('thumbs?.maxres?.url'), 'youtube.js must prefer maxres YouTube cover thumbnails');
+  assert.ok(nowPlayingCss.includes('minmax(300px,430px)'), 'NowPlaying stage must widen cover artwork frame');
+  assert.ok(nowPlayingCss.includes('backdrop-filter: blur(22px)'), 'NowPlaying reading pane must render inside a frosted box');
+  assert.ok(playerJs.includes('setInterval(syncTime, 150)'), 'Player must poll YouTube playback time at <= 200ms so lyrics stay synced');
+  assert.ok(lyricsPanelJs.includes('LYRIC_SYNC_LEAD_SECONDS'), 'LyricsPanel must compensate slight smooth-scroll/render latency');
+});

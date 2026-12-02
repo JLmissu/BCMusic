@@ -105,19 +105,22 @@ async function queryYouTubeAPI(searchQuery, pageToken = '', order = 'relevance',
 
     const filteredItems = (data.items || []).filter((item) => item.id?.videoId);
 
-    // Batch view counts and duration metadata in the same Videos API request.
+    // Batch thumbnails, view counts, and duration metadata in the same Videos API request (1 quota unit).
     let viewCounts = {};
     let durations = {};
+    let thumbnails = {};
     const videoIds = filteredItems.map((item) => item.id.videoId).join(',');
     if (videoIds) {
       try {
-        const statsUrl = `https://www.googleapis.com/youtube/v3/videos?part=statistics,contentDetails&id=${videoIds}&key=${API_KEY}`;
+        const statsUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${videoIds}&key=${API_KEY}`;
         const statsRes = await fetch(statsUrl, { cache: 'no-store', signal: AbortSignal.timeout(STATS_TIMEOUT_MS) });
         const statsData = await statsRes.json();
         if (!statsRes.ok || !Array.isArray(statsData.items)) return null;
         for (const v of statsData.items) {
           viewCounts[v.id] = v.statistics?.viewCount || null;
           durations[v.id] = parseYouTubeDuration(v.contentDetails?.duration);
+          const thumbs = v.snippet?.thumbnails;
+          thumbnails[v.id] = thumbs?.maxres?.url || thumbs?.standard?.url || thumbs?.high?.url || null;
         }
       } catch (statsError) {
         const isTimeout = statsError.name === 'TimeoutError' || statsError.name === 'AbortError';
@@ -135,7 +138,7 @@ async function queryYouTubeAPI(searchQuery, pageToken = '', order = 'relevance',
         id: item.id.videoId,
         title: item.snippet.title,
         artist: item.snippet.channelTitle,
-        thumbnail: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url || null,
+        thumbnail: thumbnails[item.id.videoId] || item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url || null,
         publishedAt: item.snippet.publishedAt,
         viewCount: viewCounts[item.id.videoId] || null,
         durationSeconds: durations[item.id.videoId] ?? null,

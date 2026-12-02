@@ -6,6 +6,8 @@ import { activeLineAt, lyricsMetadata } from '@/lib/lyrics';
 
 const OVERRIDES_KEY = 'bcmusic-lyrics-overrides';
 const SONG_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+// Slight visual lead compensates for smooth-scroll and render latency so active lines land on beat.
+const LYRIC_SYNC_LEAD_SECONDS = 0.35;
 
 const messages = {
   vi: {
@@ -72,7 +74,8 @@ export default function LyricsPanel({ song, duration, currentTime, language, com
   const data = result?.status === 'synced' || result?.status === 'instrumental' || result?.plainLyrics
     ? result : fallback || result;
   const lines = data?.status === 'synced' ? data.lines : [];
-  const activeIndex = compact ? -1 : activeLineAt(lines, currentTime);
+  const effectiveTime = currentTime > 0 ? currentTime + LYRIC_SYNC_LEAD_SECONDS : currentTime;
+  const activeIndex = compact ? -1 : activeLineAt(lines, effectiveTime);
   const loading = canLookup && !result;
   const sourceUrl = providerLinks.get(data?.source);
 

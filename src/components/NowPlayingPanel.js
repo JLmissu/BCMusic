@@ -4,7 +4,7 @@ import { ChevronDown, Heart, ListMusic, Music2 } from 'lucide-react';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useEffect, useRef, useState } from 'react';
-import { artworkImageClass } from '@/lib/artwork';
+import { artworkImageClass, highResYouTubeCandidates } from '@/lib/artwork';
 import { getDictionary } from '@/lib/i18n';
 import { decodeSongTitle } from '@/lib/song-title';
 import { useMusicStore, useSettingsStore } from '@/lib/store';
@@ -34,6 +34,7 @@ export default function NowPlayingPanel() {
   const [timing, setTiming] = useState(null);
   const [playbackError, setPlaybackError] = useState(null);
   const [bgLayers, setBgLayers] = useState(() => ({ active: currentSong?.thumbnail || null, previous: null }));
+  const [coverState, setCoverState] = useState({ source: null, index: 0 });
   const [tabHidden, setTabHidden] = useState(() => (typeof document !== 'undefined' ? Boolean(document.hidden) : false));
   const dialog = useRef(null);
   const hasSong = Boolean(currentSong);
@@ -41,6 +42,21 @@ export default function NowPlayingPanel() {
   if (currentThumb !== bgLayers.active) {
     setBgLayers({ active: currentThumb, previous: bgLayers.active });
   }
+  const coverCandidates = highResYouTubeCandidates(currentThumb);
+  const coverIndex = coverState.source === currentThumb ? coverState.index : 0;
+  const coverSrc = coverCandidates[Math.min(coverIndex, coverCandidates.length - 1)] || null;
+  const advanceCover = () => {
+    setCoverState(prev => {
+      const idx = prev.source === currentThumb ? prev.index : 0;
+      if (idx >= coverCandidates.length - 1) return prev;
+      return { source: currentThumb, index: idx + 1 };
+    });
+  };
+  const handleCoverLoad = (event) => {
+    // YouTube serves a 120x90 grey stub when maxresdefault/sddefault is unavailable.
+    const width = event?.currentTarget?.naturalWidth;
+    if (width > 0 && width <= 120) advanceCover();
+  };
   const isPlaying = playState?.songId === currentSong?.id && Boolean(playState?.isPlaying);
   const currentTime = timing && timing.songId === currentSong?.id ? timing.currentTime : 0;
   const duration = timing && timing.songId === currentSong?.id && timing.duration > 0
@@ -172,8 +188,8 @@ export default function NowPlayingPanel() {
       <div className="focus-player-stage">
         <section className="focus-player-record" aria-label={vi ? 'Thông tin bài đang phát' : 'Now playing track'}>
           <div className="focus-player-artwork">
-            {currentSong.thumbnail
-              ? <Image key={currentSong.thumbnail} src={currentSong.thumbnail} alt={title} fill sizes="(max-width: 767px) 70vw, 350px" className={artworkImageClass(currentSong.thumbnail, 'focus-cover-image')} priority />
+            {coverSrc
+              ? <Image key={coverSrc} src={coverSrc} alt={title} fill sizes="(max-width: 767px) 80vw, 440px" unoptimized className={artworkImageClass(coverSrc, 'focus-cover-image')} onError={advanceCover} onLoad={handleCoverLoad} priority />
               : <Music2 size={72} strokeWidth={1} />}
             <button type="button" className={`focus-artwork-favorite${isFavorited ? ' focus-artwork-favorite--active' : ''}`}
               aria-label={vi ? 'Yêu thích' : 'Favourite'} aria-pressed={isFavorited} onClick={favorite}>
