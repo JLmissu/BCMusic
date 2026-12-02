@@ -8,6 +8,8 @@ const OVERRIDES_KEY = 'bcmusic-lyrics-overrides';
 const SONG_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 // Slight visual lead compensates for smooth-scroll and render latency so active lines land on beat.
 const LYRIC_SYNC_LEAD_SECONDS = 0.35;
+const MANUAL_SCROLL_RESUME_MS = 4000;
+const EMPTY_LINES = [];
 
 const messages = {
   vi: {
@@ -64,6 +66,8 @@ export default function LyricsPanel({ song, duration, currentTime, language, com
   const [follow, setFollow] = useState(true);
   const active = useRef(null);
   const scroll = useRef(null);
+  const resumeTimer = useRef(null);
+  const pinnedOff = useRef(false);
   const editing = Boolean(songId && editingSongId === songId);
   const usePointer = Boolean(!override && songId && SONG_ID_RE.test(songId));
   const key = JSON.stringify([songId, lookupTitle, lookupArtist, metadata.duration, usePointer, retry]);
@@ -73,11 +77,47 @@ export default function LyricsPanel({ song, duration, currentTime, language, com
     ? { status: 'plain', plainLyrics: song.lyrics, lines: [], source: null } : null;
   const data = result?.status === 'synced' || result?.status === 'instrumental' || result?.plainLyrics
     ? result : fallback || result;
-  const lines = data?.status === 'synced' ? data.lines : [];
+  const syncedLines = data?.status === 'synced' ? data.lines : null;
+  const lines = syncedLines || EMPTY_LINES;
   const effectiveTime = currentTime > 0 ? currentTime + LYRIC_SYNC_LEAD_SECONDS : currentTime;
   const activeIndex = compact ? -1 : activeLineAt(lines, effectiveTime);
   const loading = canLookup && !result;
   const sourceUrl = providerLinks.get(data?.source);
+
+  const clearResumeTimer = () => {
+    if (resumeTimer.current) {
+      clearTimeout(resumeTimer.current);
+      resumeTimer.current = null;
+    }
+  };
+
+  const pauseTemporarily = () => {
+    setFollow(false);
+    clearResumeTimer();
+    if (!pinnedOff.current) {
+      resumeTimer.current = setTimeout(() => {
+        resumeTimer.current = null;
+        if (!pinnedOff.current) setFollow(true);
+      }, MANUAL_SCROLL_RESUME_MS);
+    }
+  };
+
+  const resumeFollow = () => {
+    pinnedOff.current = false;
+    clearResumeTimer();
+    setFollow(true);
+  };
+
+  const toggleFollowButton = () => {
+    clearResumeTimer();
+    const next = !follow;
+    pinnedOff.current = !next;
+    setFollow(next);
+  };
+
+  useEffect(() => () => {
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+  }, []);
 
   useEffect(() => {
     if (!canLookup || typeof fetch !== 'function') return;
@@ -104,11 +144,16 @@ export default function LyricsPanel({ song, duration, currentTime, language, com
 
   useEffect(() => {
     if (compact || !follow || !active.current || !scroll.current || activeIndex < 0) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const line = active.current.getBoundingClientRect();
     const container = scroll.current.getBoundingClientRect();
-    scroll.current.scrollTo({ top: scroll.current.scrollTop + line.top - container.top - (container.height - line.height) / 2, behavior: reduced ? 'instant' : 'smooth' });
-  }, [activeIndex, follow, compact]);
+    if (container.height <= 0) return;
+    const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const line = active.current.getBoundingClientRect();
+    scroll.current.scrollTo?.({
+      top: scroll.current.scrollTop + line.top - container.top - (container.height - line.height) / 2,
+      behavior: reduced ? 'instant' : 'smooth',
+    });
+  }, [activeIndex, follow, compact, syncedLines]);
 
   const toggleSearch = () => {
     if (editing) {
@@ -128,6 +173,7 @@ export default function LyricsPanel({ song, duration, currentTime, language, com
     setOverrides(next);
     persistOverrides(next);
     setEditingSongId(null);
+    resumeFollow();
   };
 
   const resetOverride = () => {
@@ -137,6 +183,7 @@ export default function LyricsPanel({ song, duration, currentTime, language, com
     setOverrides(next);
     persistOverrides(next);
     setEditingSongId(null);
+    resumeFollow();
   };
 
   return (
@@ -158,7 +205,7 @@ export default function LyricsPanel({ song, duration, currentTime, language, com
             </button>
           )}
           {!compact && lines.length > 0 && (
-            <button type="button" className="focus-pill" aria-pressed={follow} onClick={() => setFollow(value => !value)}>{copy.follow}</button>
+            <button type="button" className="focus-pill" aria-pressed={follow} onClick={toggleFollowButton}>{copy.follow}</button>
           )}
         </div>
       </header>
@@ -185,7 +232,7 @@ export default function LyricsPanel({ song, duration, currentTime, language, com
         </form>
       )}
 
-      <div ref={scroll} className="focus-lyrics-scroll" tabIndex={0} aria-label={copy.title} onWheel={() => setFollow(false)} onTouchStart={() => setFollow(false)}>
+      <div ref={scroll} className="focus-lyrics-scroll" tabIndex={0} aria-label={copy.title} onWheel={pauseTemporarily} onTouchStart={pauseTemporarily}>
         {lines.length > 0 ? (
           <div className="focus-lyrics-lines">
             {lines.map((line, index) => (
@@ -199,8 +246,11 @@ export default function LyricsPanel({ song, duration, currentTime, language, com
                   className={`focus-lyric-line${index === activeIndex ? ' focus-lyric-line--active' : ''}`}
                   aria-current={index === activeIndex ? 'true' : undefined}
                   title={copy.seek}
-                  onFocus={() => setFollow(false)}
-                  onClick={() => window.dispatchEvent(new CustomEvent('bcmusic:seekto', { detail: { time: line.time } }))}>
+                  onFocus={event => { if (event?.currentTarget?.matches?.(':focus-visible')) pauseTemporarily(); }}
+                  onClick={() => {
+                    resumeFollow();
+                    window.dispatchEvent(new CustomEvent('bcmusic:seekto', { detail: { time: line.time } }));
+                  }}>
                   {line.text || <span className="focus-interlude">{copy.interlude}</span>}
                 </button>
               )

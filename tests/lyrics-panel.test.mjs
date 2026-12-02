@@ -62,3 +62,65 @@ test('backup lyrics show trusted source attribution and stay plain text', async 
   assert.equal(findAll(tree, node => node.props?.dangerouslySetInnerHTML).length, 0);
   harness.unmount();
 });
+
+test('clicking a lyric line keeps auto-follow active while wheel scrolling pauses temporarily and auto-resumes', async () => {
+  const harness = createHookHarness();
+  const deferred = deferredFetch();
+  const events = [];
+  const timers = [];
+  const { default: Panel } = await loadModule('src/components/LyricsPanel.js', { react: harness.react }, {
+    fetch: deferred.fetch,
+    window: { matchMedia: () => ({ matches: true }), dispatchEvent: event => events.push(event) },
+    CustomEvent,
+    setTimeout: (fn, ms) => { const entry = { fn, ms, cleared: false }; timers.push(entry); return entry; },
+    clearTimeout: entry => { if (entry) entry.cleared = true; },
+  });
+
+  const props = { song: { id: 'A', title: 'Song', artist: 'Artist' }, duration: 180, currentTime: 3, language: 'en' };
+  harness.render(Panel, props); harness.flushEffects();
+  deferred.requests[0].resolve({
+    status: 'synced',
+    plainLyrics: 'First\nSecond',
+    lines: [{ time: 1, text: 'First' }, { time: 4, text: 'Second' }],
+  });
+  await settle();
+
+  let tree = harness.render(Panel, props);
+  const findFollow = node => findAll(node, n => n.type === 'button' && textContent(n) === 'Follow lyrics')[0];
+  const findScroll = node => findAll(node, n => n.type === 'div' && n.props?.className === 'focus-lyrics-scroll')[0];
+  const findLines = node => findAll(node, n => n.type === 'button' && n.props.className?.includes('focus-lyric-line'));
+
+  assert.equal(findFollow(tree).props['aria-pressed'], true);
+
+  // Mouse-clicking a lyric line fires focus (without :focus-visible) then click -> follow stays ON.
+  const lineButtons = findLines(tree);
+  lineButtons[1].props.onFocus({ currentTarget: { matches: () => false } });
+  lineButtons[1].props.onClick();
+  tree = harness.render(Panel, props);
+  assert.equal(findFollow(tree).props['aria-pressed'], true);
+  assert.equal(events.at(-1)?.detail?.time, 4);
+
+  // Wheel scrolling pauses follow temporarily, then auto-resumes after 4s idle.
+  findScroll(tree).props.onWheel();
+  tree = harness.render(Panel, props);
+  assert.equal(findFollow(tree).props['aria-pressed'], false);
+  const resumeTimer = timers.find(t => !t.cleared && t.ms === 4000);
+  assert.ok(resumeTimer, 'wheel scroll must schedule an auto-resume timer');
+  resumeTimer.fn();
+  tree = harness.render(Panel, props);
+  assert.equal(findFollow(tree).props['aria-pressed'], true);
+
+  // Explicitly clicking Follow lyrics OFF stays pinned OFF even after wheel scroll.
+  findFollow(tree).props.onClick();
+  tree = harness.render(Panel, props);
+  assert.equal(findFollow(tree).props['aria-pressed'], false);
+  const countBeforeWheel = timers.length;
+  findScroll(tree).props.onWheel();
+  assert.equal(timers.length, countBeforeWheel, 'explicitly disabling Follow lyrics must stay off without auto-resume');
+
+  // Clicking a lyric line again re-enables auto-follow.
+  findLines(tree)[0].props.onClick();
+  tree = harness.render(Panel, props);
+  assert.equal(findFollow(tree).props['aria-pressed'], true);
+  harness.unmount();
+});
