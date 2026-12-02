@@ -468,4 +468,86 @@ test('YouTube API requests snippet thumbnails, NowPlaying reading pane has frost
   assert.ok(tabsRule.includes('backdrop-filter: blur(18px)'), 'NowPlaying 3-tab rail (Lyrics / Up next / Details) must have its own frosted box');
   assert.ok(playerJs.includes('setInterval(syncTime, 150)'), 'Player must poll YouTube playback time at <= 200ms so lyrics stay synced');
   assert.ok(lyricsPanelJs.includes('LYRIC_SYNC_LEAD_SECONDS'), 'LyricsPanel must compensate slight smooth-scroll/render latency');
+  assert.ok(nowPlayingCss.includes('@keyframes focus-sheet-in') && nowPlayingCss.includes('@keyframes focus-sheet-out'), 'NowPlayingPanel must animate both opening and closing sheets symmetrically');
+});
+
+test('NowPlayingPanel animates out with data-state="closing" before unmounting and cancels exit if reopened mid-flight', async () => {
+  const harness = createHookHarness();
+  const browser = new EventTarget();
+  const timers = [];
+  let storeState = {
+    currentSong: { id: 'dQw4w9WgXcQ', title: 'Exit Slide Track', artist: 'Artist', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg' },
+    nowPlayingOpen: true,
+    favorites: [],
+    playlist: [],
+    setNowPlayingOpen(val) { storeState.nowPlayingOpen = val; },
+    startPlayback() {},
+    addFavorite() {},
+    removeFavorite() {},
+  };
+  const doc = Object.assign(new EventTarget(), { hidden: false, body: { style: { overflow: 'auto' } }, activeElement: null });
+  const { default: Panel } = await loadModule('src/components/NowPlayingPanel.js', {
+    react: harness.react,
+    '@/lib/store': {
+      useMusicStore: () => storeState,
+      useSettingsStore: selector => selector({ language: 'vi', dynamicBackground: true }),
+    },
+    'next-auth/react': { useSession: () => ({ data: null }) },
+    'next/image': { default: props => createElement('img', props) },
+  }, {
+    window: Object.assign(browser, { matchMedia: () => ({ matches: false }) }),
+    document: doc,
+    CustomEvent,
+    setTimeout: (fn, ms) => { const entry = { fn, ms, cleared: false }; timers.push(entry); return entry; },
+    clearTimeout: entry => { if (entry) entry.cleared = true; },
+  });
+
+  let tree = harness.render(Panel);
+  const dialogNode = find(tree, node => node.type === 'dialog');
+  assert.equal(dialogNode.props['data-state'], 'open');
+  const element = { open: false, show() { this.open = true; }, close() { this.open = false; } };
+  dialogNode.props.ref.current = element;
+  harness.flushEffects();
+  assert.equal(element.open, true);
+  assert.equal(doc.body.style.overflow, 'hidden');
+
+  // Closing (even while also clearing currentSong like clicking X) keeps the sheet mounted in closing state.
+  storeState = { ...storeState, nowPlayingOpen: false, currentSong: null };
+  tree = harness.render(Panel);
+  harness.flushEffects();
+  const closingDialog = find(tree, node => node.type === 'dialog');
+  assert.ok(closingDialog, 'NowPlayingPanel must remain mounted during slide-down exit animation');
+  assert.equal(closingDialog.props['data-state'], 'closing');
+  assert.equal(element.open, true, 'dialog must remain open until exit animation finishes');
+  assert.equal(doc.body.style.overflow, 'auto', 'body scroll should unlock immediately when closing starts');
+
+  // Completing the exit timer closes and unmounts cleanly.
+  const exitTimer = timers.find(t => !t.cleared && t.ms >= 300);
+  assert.ok(exitTimer, 'closing state must schedule an exit timer');
+  exitTimer.fn();
+  tree = harness.render(Panel);
+  harness.flushEffects();
+  assert.equal(tree, null);
+  assert.equal(element.open, false);
+
+  // Re-open, begin closing, then re-open mid-flight cancels the exit timer.
+  storeState = {
+    ...storeState,
+    currentSong: { id: 'dQw4w9WgXcQ', title: 'Exit Slide Track', artist: 'Artist', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg' },
+    nowPlayingOpen: true,
+  };
+  tree = harness.render(Panel);
+  find(tree, node => node.type === 'dialog').props.ref.current = element;
+  harness.flushEffects();
+  storeState = { ...storeState, nowPlayingOpen: false };
+  harness.render(Panel);
+  harness.flushEffects();
+  const midFlightTimer = timers.at(-1);
+  assert.equal(midFlightTimer.cleared, false);
+  storeState = { ...storeState, nowPlayingOpen: true };
+  tree = harness.render(Panel);
+  harness.flushEffects();
+  assert.equal(midFlightTimer.cleared, true, 'reopening mid-exit must cancel the pending close timer');
+  assert.equal(find(tree, node => node.type === 'dialog').props['data-state'], 'open');
+  harness.unmount();
 });
