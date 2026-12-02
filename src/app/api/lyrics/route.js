@@ -21,7 +21,7 @@ export async function GET(request) {
   try {
     const metadata = { title, artist, duration };
     const pointer = songId ? await readLyricsPointer(songId) : null;
-    const result = await lookupLyrics(metadata, pointer);
+    const result = await lookupLyrics(metadata, pointer, { allowTitleFallback: true });
     if (songId && !pointer && result.status !== 'unavailable') {
       await writeLyricsPointer(songId, metadata, result);
     }
@@ -32,7 +32,7 @@ export async function GET(request) {
       lines: result.lines,
     };
     const cacheControl = result.status === 'unavailable'
-      ? 'public, max-age=120, stale-while-revalidate=600'
+      ? 'no-store'
       : 'public, max-age=300, s-maxage=86400, stale-while-revalidate=3600';
     return NextResponse.json(payload, { headers: { 'Cache-Control': cacheControl } });
   } catch {

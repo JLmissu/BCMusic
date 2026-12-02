@@ -210,7 +210,17 @@ export default function LyricsPanel({ song, duration, currentTime, language, com
             {loading ? <Loader2 size={compact ? 22 : 30} className="focus-loading-icon" /> : <AudioLines size={compact ? 24 : 34} strokeWidth={1.3} />}
             <h3>{loading ? copy.loading : data?.status === 'instrumental' ? copy.instrumental : data?.status === 'error' ? copy.error : copy.unavailable}</h3>
             <p>{data?.status === 'instrumental' ? copy.instrumentalHint : copy.hint}</p>
-            {data?.status === 'error' && <button type="button" className="focus-pill" onClick={() => setRetry(value => value + 1)}><RefreshCw size={14} />{copy.retry}</button>}
+            {data?.status === 'error' && (
+              <div className="focus-lyrics-empty-actions">
+                <button type="button" className="focus-pill" onClick={() => setRetry(value => value + 1)}><RefreshCw size={14} />{copy.retry}</button>
+                {songId && <button type="button" className="focus-pill" onClick={toggleSearch}><Search size={14} />{copy.searchOther}</button>}
+              </div>
+            )}
+            {data?.status === 'unavailable' && songId && (
+              <div className="focus-lyrics-empty-actions">
+                <button type="button" className="focus-pill" onClick={toggleSearch}><Search size={14} />{copy.searchOther}</button>
+              </div>
+            )}
           </div>
         )}
       </div>

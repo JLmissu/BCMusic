@@ -91,7 +91,7 @@ test('lookupLyrics with allowTitleFallback uses title-only LRCLIB search and tol
     { allowTitleFallback: true },
   );
   assert.equal(missing.status, 'unavailable');
-  assert.deepEqual(missing.lines, []);
+  assert.equal(missing.lines.length, 0);
 });
 
 test('/api/lyrics route passes allowTitleFallback and avoids caching unavailable responses', async () => {
