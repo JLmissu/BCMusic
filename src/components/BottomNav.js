@@ -70,7 +70,7 @@ function BottomNavContent({ currentSearch }) {
     <>
       {/* Search Slide-Up Panel */}
       <div
-        className={`nav-search-panel fixed left-1/2 z-40 -translate-x-1/2 transition-all duration-300 ease-out ${
+        className={`nav-search-panel fixed left-1/2 z-40 -translate-x-1/2 transition-[transform,opacity] duration-300 ease-out ${
           isSearchOpen
             ? 'pointer-events-auto translate-y-0 opacity-100'
             : 'pointer-events-none translate-y-4 opacity-0'

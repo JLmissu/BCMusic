@@ -2,6 +2,7 @@ import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import dbConnect from '@/lib/mongodb';
 import { isObjectIdString } from '@/lib/input';
+import { artworkImageClass } from '@/lib/artwork';
 import { getDictionary } from '@/lib/i18n';
 import { decodeSongTitle } from '@/lib/song-title';
 import { safeSourceUrl } from '@/lib/url-policy';
@@ -21,7 +22,7 @@ export default async function SharedPlaylistPage({ params }) {
     <main className="app-shell relative pb-8">
       <header className="px-4 pt-10 sm:px-8 sm:pt-12">
         <div className="mx-auto max-w-screen-xl text-center">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.42em] text-purple-400">
+          <p className="mb-1 text-xs font-medium text-[var(--muted-text)]">
             {t.playlist.sharedTitle}
           </p>
           <h1 className="break-words text-3xl font-extrabold sm:text-4xl">{playlist.name}</h1>
@@ -35,9 +36,9 @@ export default async function SharedPlaylistPage({ params }) {
             const link = safeSourceUrl(song.sourceUrl);
             return (
               <li key={song.id} className="surface-card flex items-center gap-4 rounded-2xl p-3">
-                <div className="relative h-12 w-20 flex-shrink-0 overflow-hidden rounded-xl bg-[var(--surface-strong)]">
+                <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl bg-[var(--surface-strong)]">
                   {song.thumbnail && (
-                    <Image src={song.thumbnail} alt="" fill sizes="80px" unoptimized className="object-cover" />
+                    <Image src={song.thumbnail} alt="" fill sizes="48px" unoptimized className={artworkImageClass(song.thumbnail, 'object-cover')} />
                   )}
                 </div>
                 <div className="min-w-0 flex-1">

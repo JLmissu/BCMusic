@@ -7,8 +7,6 @@ import { AlertCircle, Check, CloudDownload, ExternalLink, Loader2, Music, Plus, 
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useCallback, useEffect, useState } from 'react';
-import SettingsPanel from '@/components/SettingsPanel';
-import AuthModal from '@/components/AuthModal';
 import { formatDateTime, getDictionary } from '@/lib/i18n';
 import { useMusicStore, useSettingsStore } from '@/lib/store';
 
@@ -107,25 +105,18 @@ export default function SoundCloudLibrary() {
 
   return (
     <main className="app-shell relative pb-8">
-      <header className="px-4 pt-10 sm:px-8 sm:pt-12">
+      <header className="px-4 pt-8 sm:px-8 sm:pt-10">
         <div className="mx-auto max-w-screen-xl">
           <div className="relative flex flex-col items-center text-center">
-            <div className="absolute right-0 top-0 flex items-center gap-2">
-              <div className="md:hidden header-auth-wrapper">
-                <AuthModal />
-              </div>
-              <SettingsPanel />
-            </div>
-
-            <div className="mb-5 flex flex-col items-center gap-4 sm:flex-row">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-400">
+            <div className="mb-4 flex flex-col items-center gap-4 sm:flex-row">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface-strong)] text-orange-400">
                 <CloudDownload size={28} />
               </div>
               <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.42em] text-orange-400">
+                <p className="mb-1 text-xs font-medium text-[var(--muted-text)]">
                   {t.common.brand}
                 </p>
-                <h1 className="bg-gradient-to-r from-orange-400 to-pink-500 bg-clip-text text-4xl font-extrabold text-transparent sm:text-5xl">
+                <h1 className="text-3xl font-bold tracking-tight text-[var(--app-text)] sm:text-4xl">
                   SoundCloud
                 </h1>
               </div>
@@ -153,7 +144,7 @@ export default function SoundCloudLibrary() {
             <button
               type="submit"
               disabled={importing || !importUrl.trim()}
-              className="search-submit-button flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold text-white disabled:opacity-40"
+              className="search-submit-button flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold disabled:opacity-40"
             >
               {importing ? (
                 <Loader2 size={18} className="animate-spin" />
@@ -216,8 +207,6 @@ export default function SoundCloudLibrary() {
                   key={track.id}
                   className="surface-card surface-card-hover group relative cursor-pointer select-none overflow-hidden rounded-3xl p-4 sm:p-5"
                 >
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-orange-500/10 via-transparent to-pink-500/10 opacity-0 transition-opacity group-hover:opacity-100" />
-
                   <div className="relative z-10 flex items-center gap-4 sm:gap-5">
                     {/* Thumbnail */}
                     <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-2xl bg-[var(--surface-strong)] shadow-lg sm:h-20 sm:w-20">

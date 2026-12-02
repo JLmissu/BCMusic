@@ -3,13 +3,14 @@
 import { Music } from 'lucide-react';
 import Image from 'next/image';
 import { useState } from 'react';
+import { artworkImageClass } from '@/lib/artwork';
 
 function ArtworkTile({ song, collage }) {
   const [failed, setFailed] = useState(false);
   return (
-    <div className="relative flex min-h-0 min-w-0 items-center justify-center overflow-hidden bg-gradient-to-br from-purple-500/20 to-pink-500/20 text-purple-400">
+    <div className="relative flex min-h-0 min-w-0 items-center justify-center overflow-hidden bg-[var(--surface-strong)] text-[var(--muted-text)]">
       {song?.thumbnail && !failed
-        ? <Image src={song.thumbnail} alt="" fill sizes={collage ? '(min-width: 640px) 56px, 40px' : '(min-width: 640px) 112px, 80px'} className="object-cover" onError={() => setFailed(true)} />
+        ? <Image src={song.thumbnail} alt="" fill sizes={collage ? '(min-width: 640px) 56px, 40px' : '(min-width: 640px) 112px, 80px'} className={artworkImageClass(song.thumbnail, 'object-cover')} onError={() => setFailed(true)} />
         : <Music size={collage ? 18 : 30} />}
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { decodeSongTitle } from '@/lib/song-title';
+import { artworkImageClass } from '@/lib/artwork';
 
 import { FileText, Heart, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Timer, Volume2, X } from 'lucide-react';
 import Image from 'next/image';
@@ -657,53 +658,41 @@ export default function Player() {
         </div>
       )}
 
-      {/* ─── Visible Player UI (shared for both sources) ─ */}
-      <div className="player-inner">
-        {/* Left: Song info (clickable to open Now Playing panel) */}
-        <button
-          type="button"
-          aria-label={t.player.showDetails}
-          onClick={toggleNowPlaying}
-          className="player-song-info"
-        >
-          <div className="player-thumb">
-            {currentSong.thumbnail && (
-              <Image
-                src={currentSong.thumbnail}
-                alt={t.player.coverAlt}
-                width={48}
-                height={48}
-                className="h-full w-full object-cover"
-              />
-            )}
-          </div>
-          <div className="player-song-text">
-            <div className="player-title-marquee font-semibold text-[var(--app-text)]">
-              <div className="player-title-track">
-                <span className="player-title-copy">{decodeSongTitle(currentSong.title)}</span>
-                <span className="player-title-copy" aria-hidden="true">{decodeSongTitle(currentSong.title)}</span>
-              </div>
-            </div>
-            <p className="muted-text truncate text-xs">
-              {decodeSongTitle(currentSong.artist)}
-              {isSoundCloud && (
-                <span className="ml-2 inline-flex items-center rounded bg-orange-500/15 px-1.5 py-0.5 text-[10px] font-bold text-orange-400">
-                  SC
-                </span>
-              )}
-            </p>
-          </div>
-        </button>
+      {/* YTM-style full-width top progress track */}
+      <div className="player-progress-top">
+        <input
+          type="range"
+          min={0}
+          max={duration || 100}
+          value={currentTime}
+          aria-label={language === 'vi' ? 'Vị trí phát' : 'Playback position'}
+          style={{ '--player-pct': `${duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0}%` }}
+          onChange={(event) => {
+            cancelCrossfade();
+            const value = Number(event.target.value);
+            setCurrentTime(value);
 
-        {/* Center: Controls */}
-        <div className="player-controls">
+            if (isSoundCloud && scWidgetRef.current) {
+              scWidgetRef.current.seekTo(value * 1000); // seconds -> ms
+            } else {
+              ytPlayerRef.current?.seekTo?.(value, true);
+            }
+          }}
+          className="music-range player-range-top"
+        />
+      </div>
+
+      {/* ─── Visible Player UI (YTM layout) ──────────── */}
+      <div className="player-inner">
+        {/* Left: Playback controls + timestamp (Desktop) */}
+        <div className="player-controls-left">
           <div className="player-controls-buttons">
             <button
               type="button"
               aria-label={t.player.shuffle}
               aria-pressed={shuffle}
               onClick={toggleShuffle}
-              className={`player-control-btn ${shuffle ? 'text-pink-400' : 'muted-text'}`}
+              className={`player-control-btn player-control-btn--secondary ${shuffle ? 'is-active' : 'muted-text'}`}
             >
               <Shuffle size={16} />
             </button>
@@ -713,7 +702,7 @@ export default function Player() {
               onClick={playPrev}
               className="player-control-btn muted-text"
             >
-              <SkipBack size={18} />
+              <SkipBack size={18} fill="currentColor" />
             </button>
             <button
               type="button"
@@ -721,7 +710,7 @@ export default function Player() {
               onClick={togglePlay}
               className="player-play-btn"
             >
-              {isPlaying ? <Pause size={18} /> : <Play size={18} className="ml-0.5" />}
+              {isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
             </button>
             <button
               type="button"
@@ -732,7 +721,7 @@ export default function Player() {
               }}
               className="player-control-btn muted-text"
             >
-              <SkipForward size={18} />
+              <SkipForward size={18} fill="currentColor" />
             </button>
             <button
               type="button"
@@ -741,75 +730,80 @@ export default function Player() {
                 : repeatMode === 'all' ? t.player.repeatAll
                 : t.player.repeatOne
               }
+              aria-pressed={repeatMode !== 'off'}
               onClick={cycleRepeatMode}
-              className={`player-control-btn relative ${
-                repeatMode === 'off'
-                  ? 'muted-text'
-                  : 'text-pink-400'
+              className={`player-control-btn player-control-btn--secondary relative ${
+                repeatMode === 'off' ? 'muted-text' : 'is-active'
               }`}
             >
               {repeatMode === 'one' ? <Repeat1 size={16} /> : <Repeat size={16} />}
-              {repeatMode !== 'off' && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-pink-400 opacity-75" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-pink-500" />
-                </span>
-              )}
+              {repeatMode !== 'off' && <span className="player-active-dot" aria-hidden="true" />}
             </button>
           </div>
+          <span className="player-time-readout">
+            {formatTime(currentTime)} / {formatTime(duration)}
+          </span>
+        </div>
 
-          {/* Progress bar */}
-          <div className="player-progress">
-            <span className="player-time">{formatTime(currentTime)}</span>
-            <input
-              type="range"
-              min={0}
-              max={duration || 100}
-              value={currentTime}
-              onChange={(event) => {
-                cancelCrossfade();
-                const value = Number(event.target.value);
-                setCurrentTime(value);
+        {/* Center: Song info + quick favorite */}
+        <div className="player-center-track">
+          <button
+            type="button"
+            aria-label={t.player.showDetails}
+            onClick={toggleNowPlaying}
+            className="player-song-info"
+          >
+            <div className="player-thumb">
+              {currentSong.thumbnail && (
+                <Image
+                  src={currentSong.thumbnail}
+                  alt={t.player.coverAlt}
+                  width={48}
+                  height={48}
+                  className={artworkImageClass(currentSong.thumbnail, 'h-full w-full object-cover')}
+                />
+              )}
+            </div>
+            <div className="player-song-text">
+              <div className="player-title-marquee font-semibold text-[var(--app-text)]">
+                <div className="player-title-track">
+                  <span className="player-title-copy">{decodeSongTitle(currentSong.title)}</span>
+                  <span className="player-title-copy" aria-hidden="true">{decodeSongTitle(currentSong.title)}</span>
+                </div>
+              </div>
+              <p className="muted-text truncate text-xs">
+                {decodeSongTitle(currentSong.artist)}
+                {isSoundCloud && (
+                  <span className="ml-2 inline-flex items-center rounded border border-[var(--border)] bg-[var(--surface-strong)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--app-text)]">
+                    SC
+                  </span>
+                )}
+              </p>
+            </div>
+          </button>
 
-                if (isSoundCloud && scWidgetRef.current) {
-                  scWidgetRef.current.seekTo(value * 1000); // seconds → ms
-                } else {
-                  ytPlayerRef.current?.seekTo?.(value, true);
-                }
-              }}
-              className="music-range player-range"
-            />
-            <span className="player-time">{formatTime(duration)}</span>
-          </div>
+          <button
+            type="button"
+            aria-label={t.player.favorite}
+            aria-pressed={Boolean(isFavorited)}
+            onClick={handleFavoriteToggle}
+            className={`player-control-btn player-center-favorite ${isFavorited ? 'is-active' : 'muted-text'}`}
+          >
+            <Heart size={18} fill={isFavorited ? 'currentColor' : 'none'} />
+          </button>
         </div>
 
         {/* Right: Extra actions */}
         <div className="player-right-actions">
           <button
             type="button"
-            aria-label={t.player.favorite}
-            onClick={handleFavoriteToggle}
-            className={`player-control-btn ${isFavorited ? 'text-pink-500 hover:text-pink-600' : 'muted-text'}`}
-          >
-            <Heart size={18} fill={isFavorited ? 'currentColor' : 'none'} />
-          </button>
-          <button
-            type="button"
-            aria-label={t.lyrics.open}
-            onClick={() => setNowPlayingOpen(true)}
-            className="player-control-btn muted-text"
-          >
-            <FileText size={18} />
-          </button>
-          <button
-            type="button"
             aria-label={t.player.sleepTimer}
             title={t.player.sleepTimer}
             onClick={cycleSleepTimer}
-            className={`player-control-btn flex items-center ${sleepMinutes ? 'text-cyan-400' : 'muted-text'}`}
+            className={`player-control-btn flex items-center ${sleepMinutes ? 'is-active' : 'muted-text'}`}
           >
             <Timer size={18} />
-            {sleepMinutes > 0 && <span className="ml-0.5 text-[10px] font-bold">{sleepMinutes}m</span>}
+            {sleepMinutes > 0 && <span className="ml-1 text-[10px] font-bold">{sleepMinutes}m</span>}
           </button>
           <div className="player-volume-group">
             <Volume2 size={16} className="muted-text flex-shrink-0" />
@@ -818,10 +812,19 @@ export default function Player() {
               min={0}
               max={100}
               value={volume}
+              aria-label={t.settings.volume}
               onChange={(event) => useSettingsStore.getState().setVolume(event.target.value)}
               className="music-range player-volume-range"
             />
           </div>
+          <button
+            type="button"
+            aria-label={t.lyrics.open}
+            onClick={() => setNowPlayingOpen(true)}
+            className="player-control-btn muted-text"
+          >
+            <FileText size={18} />
+          </button>
           <button
             type="button"
             aria-label={t.player.closePlayer}

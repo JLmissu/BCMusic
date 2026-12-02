@@ -13,7 +13,7 @@ export default function HomeEmptyState({ unavailable = false }) {
 
   return (
     <div className="surface-card rounded-3xl p-10 text-center">
-      <p className="mb-2 text-xl font-bold text-pink-400">
+      <p className="mb-2 text-xl font-bold text-[var(--app-text)]">
         {unavailable
           ? (language === 'vi' ? 'Không thể kết nối nguồn nhạc' : 'Music source unavailable')
           : t.home.noSongsTitle}

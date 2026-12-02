@@ -1,5 +1,6 @@
 "use client";
 
+import { artworkImageClass } from '@/lib/artwork';
 import { decodeSongTitle } from '@/lib/song-title';
 
 import { Check, ExternalLink, FileText, ListMusic, ListPlus, Play, Radio, X } from 'lucide-react';
@@ -115,7 +116,7 @@ export default function SongModal() {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-md">
-      <div className="modal-shell relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl p-6 shadow-2xl shadow-pink-500/10">
+      <div className="modal-shell relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl p-6 shadow-2xl">
         <button
           type="button"
           aria-label={t.modal.close}
@@ -134,7 +135,7 @@ export default function SongModal() {
                   alt=""
                   width={640}
                   height={360}
-                  className="h-full w-full object-cover"
+                  className={artworkImageClass(viewingSong.thumbnail, 'h-full w-full object-cover')}
                 />
               )}
             </div>
@@ -146,9 +147,9 @@ export default function SongModal() {
                   startPlayback(viewingSong, viewingPlaylist);
                   closeModal();
                 }}
-                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-purple-500 to-pink-600 px-5 py-3 font-bold text-white transition-all hover:scale-[1.02] hover:from-purple-400 hover:to-pink-500"
+                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[var(--action-bg)] px-5 py-3 font-bold text-[var(--action-text)] transition-[transform,opacity] hover:scale-[1.02] hover:opacity-92"
               >
-                <Play fill="white" size={20} />
+                <Play fill="currentColor" size={20} />
                 {t.modal.playNow}
               </button>
               {youtubeUrl && (
@@ -214,7 +215,7 @@ export default function SongModal() {
                         onClick={() => handleAddToPlaylist(pl.id, pl.name)}
                         className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition hover:bg-[var(--surface-hover)]"
                       >
-                        <ListPlus size={15} className="flex-shrink-0 text-purple-400" />
+                        <ListPlus size={15} className="flex-shrink-0 text-[var(--muted-text)]" />
                         <span className="flex-1 truncate">{pl.name}</span>
                         <span className="muted-text text-xs">{pl.songs.length} {t.playlist.songCount}</span>
                       </button>
@@ -238,7 +239,7 @@ export default function SongModal() {
           </div>
 
           <div>
-            <p className="mb-2 text-sm font-semibold uppercase tracking-[0.28em] text-pink-400">
+            <p className="mb-2 text-xs font-medium text-[var(--muted-text)]">
               {t.modal.details}
             </p>
             <h2
@@ -250,7 +251,7 @@ export default function SongModal() {
 
                 return (
                   <div key={`${item.label}-${item.value}`} className="detail-chip">
-                    <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-400">
+                    <div className="mb-1 flex items-center gap-2 text-xs font-medium text-[var(--muted-text)]">
                       <Icon size={15} />
                       {item.label}
                     </div>

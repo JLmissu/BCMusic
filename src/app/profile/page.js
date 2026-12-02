@@ -1,7 +1,7 @@
 "use client";
 
 import MotionList from '@/components/MotionList';
-
+import { artworkImageClass } from '@/lib/artwork';
 import { decodeSongTitle } from '@/lib/song-title';
 
 import { useSession } from 'next-auth/react';
@@ -51,7 +51,7 @@ export default function ProfilePage() {
   if (!session) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center">
-        <div className="p-4 rounded-full bg-pink-500/10 text-pink-500 mb-4 animate-pulse">
+        <div className="p-4 rounded-full border border-[var(--border)] bg-[var(--surface-strong)] text-[var(--app-text)] mb-4">
           <Heart size={48} fill="currentColor" />
         </div>
         <h2 className="text-xl font-bold mb-2">Bạn chưa đăng nhập</h2>
@@ -140,12 +140,9 @@ export default function ProfilePage() {
     <div className="max-w-6xl mx-auto px-4 py-8 md:py-12">
       {/* Profile Header */}
       <div className="relative overflow-hidden rounded-3xl surface-card p-6 md:p-8 mb-8 flex flex-col md:flex-row items-center gap-6 md:gap-8">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-pink-500/10 rounded-full blur-3xl -z-10" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-violet-500/10 rounded-full blur-3xl -z-10" />
-
         {/* Avatar */}
         <div className="relative group flex-shrink-0">
-          <div className="w-28 h-28 md:w-32 md:h-32 rounded-full overflow-hidden border-4 border-pink-500/30 shadow-2xl relative bg-[var(--surface-strong)]">
+          <div className="w-28 h-28 md:w-32 md:h-32 rounded-full overflow-hidden border-2 border-[var(--border-strong)] relative bg-[var(--surface-strong)]">
             {avatarPreview ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={avatarPreview} alt="" className="w-full h-full object-cover" />
@@ -178,7 +175,7 @@ export default function ProfilePage() {
                   value={form.displayName}
                   onChange={(e) => setDraft((prev) => ({ ...prev, displayName: e.target.value }))}
                   maxLength={50}
-                  className="w-full px-4 py-2 rounded-xl bg-[var(--surface-strong)] border border-[var(--border)] outline-none focus:border-pink-500 text-sm"
+                  className="w-full px-4 py-2 rounded-xl bg-[var(--surface-strong)] border border-[var(--border)] outline-none focus:border-[var(--border-strong)] text-sm"
                   required
                 />
               </div>
@@ -192,7 +189,7 @@ export default function ProfilePage() {
                   value={form.image}
                   onChange={(e) => setForm({ ...form, image: e.target.value })}
                   placeholder="Hoặc điền link ảnh trực tiếp..."
-                  className="w-full px-4 py-2 rounded-xl bg-[var(--surface-strong)] border border-[var(--border)] outline-none focus:border-pink-500 text-sm"
+                  className="w-full px-4 py-2 rounded-xl bg-[var(--surface-strong)] border border-[var(--border)] outline-none focus:border-[var(--border-strong)] text-sm"
                 />
               </div>
 
@@ -202,7 +199,7 @@ export default function ProfilePage() {
                 <button
                   type="submit"
                   disabled={updating}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pink-500 text-white text-xs font-bold hover:bg-pink-600 transition disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--action-bg)] text-[var(--action-text)] text-xs font-bold hover:opacity-90 transition disabled:opacity-50"
                 >
                   <Check size={14} />
                   {updating ? 'Đang lưu...' : 'Lưu'}
@@ -255,7 +252,7 @@ export default function ProfilePage() {
         <div className="lg:col-span-2 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold flex items-center gap-2">
-              <Heart size={20} className="text-pink-500" fill="currentColor" />
+              <Heart size={20} className="text-[var(--app-text)]" fill="currentColor" />
               Bài nhạc đã tim ({favorites?.length || 0})
             </h2>
           </div>
@@ -276,7 +273,7 @@ export default function ProfilePage() {
                       <div className="w-12 h-12 rounded-lg overflow-hidden relative flex-shrink-0 bg-[var(--surface-strong)]">
                         {song.thumbnail ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={song.thumbnail} alt="" className="w-full h-full object-cover" />
+                          <img src={song.thumbnail} alt="" className={artworkImageClass(song.thumbnail, 'w-full h-full object-cover')} />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-[var(--muted-text)]">
                             <Music size={18} />
@@ -314,7 +311,7 @@ export default function ProfilePage() {
         {/* Playlists (1/3 width) */}
         <div className="flex flex-col gap-4">
           <h2 className="text-lg font-bold flex items-center gap-2">
-            <Music size={20} className="text-pink-500" />
+            <Music size={20} className="text-[var(--app-text)]" />
             Playlist của bạn ({playlists.length})
           </h2>
 
@@ -331,7 +328,7 @@ export default function ProfilePage() {
                     href="/playlist" // Vì library / playlist page hiển thị ở đây
                     className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[var(--surface-hover)] transition cursor-pointer"
                   >
-                    <div className="w-12 h-12 rounded-lg bg-pink-500/10 text-pink-500 flex items-center justify-center flex-shrink-0">
+                    <div className="w-12 h-12 rounded-lg border border-[var(--border)] bg-[var(--surface-strong)] text-[var(--app-text)] flex items-center justify-center flex-shrink-0">
                       <Music size={20} />
                     </div>
                     <div className="min-w-0">

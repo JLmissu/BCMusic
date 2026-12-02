@@ -1,45 +1,53 @@
-/* BCMusic: content-first listening UI. Shared theme tokens keep all pages aligned. */
+/* BCMusic: content-first listening UI. Shared neutral Graphite theme tokens keep all pages aligned. */
 :root, :root[data-theme="dark"] {
-  --app-bg: #0b0d14;
-  --background: #0b0d14;
-  --app-text: #f4f5fa;
-  --foreground: #f4f5fa;
-  --muted-text: #a3adbf;
-  --surface: #141822e8;
-  --surface-strong: #1d2330;
-  --surface-hover: #272f3e;
-  --border: #a3adbf26;
-  --hero-glow-one: #ec489910;
-  --hero-glow-two: #22d3ee0a;
-  --action-bg: #f3b9db;
-  --action-text: #32162a;
-  --sidebar-width: 80px;
+  --app-bg: #0f0f10;
+  --background: #0f0f10;
+  --sidebar-bg: #09090b;
+  --app-text: #ffffff;
+  --foreground: #ffffff;
+  --muted-text: #a1a1aa;
+  --surface: rgba(24, 24, 27, 0.78);
+  --surface-strong: #1c1c20;
+  --surface-hover: #27272b;
+  --border: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.26);
+  --hero-glow-one: transparent;
+  --hero-glow-two: transparent;
+  --action-bg: #ffffff;
+  --action-text: #09090b;
+  --accent-pink: #ffffff;
+  --accent-cyan: #d4d4d8;
+  --sidebar-width: 72px;
 }
 :root[data-theme="light"] {
-  --app-bg: #f6f7fb;
-  --background: #f6f7fb;
-  --app-text: #172033;
-  --foreground: #172033;
-  --muted-text: #58677e;
-  --surface: #ffffffed;
+  --app-bg: #fafafa;
+  --background: #fafafa;
+  --sidebar-bg: #f4f4f5;
+  --app-text: #111113;
+  --foreground: #111113;
+  --muted-text: #52525b;
+  --surface: rgba(255, 255, 255, 0.9);
   --surface-strong: #ffffff;
-  --surface-hover: #edf0f7;
-  --border: #64748b30;
-  --hero-glow-one: #ec48990b;
-  --hero-glow-two: #06b6d40a;
-  --action-bg: #b91c64;
+  --surface-hover: #e4e4e7;
+  --border: rgba(24, 24, 27, 0.12);
+  --border-strong: rgba(24, 24, 27, 0.28);
+  --hero-glow-one: transparent;
+  --hero-glow-two: transparent;
+  --action-bg: #111113;
   --action-text: #ffffff;
+  --accent-pink: #111113;
+  --accent-cyan: #52525b;
 }
 .sidebar { padding-inline: 6px; }
 .sidebar-nav-items { gap: 6px; }
 .sidebar-nav-item { border-radius: 12px; min-height: 60px; }
-.sidebar-nav-item.is-active { border-left: 0; background: var(--surface-strong); }
-.sidebar-nav-item.is-active svg { color: var(--accent-pink); }
+.sidebar-nav-item.is-active { border-left: 0; background: var(--surface-strong); color: var(--app-text); }
+.sidebar-nav-item.is-active svg { color: var(--app-text); }
 .sidebar-logo-img { box-shadow: none; }
-.home-header { padding-top: 1.5rem; }
-.home-header-inner { margin-bottom: 1.5rem; }
+.home-header { padding-top: 1.25rem; }
+.home-header-inner { margin-bottom: 1.25rem; }
 .home-header-title { font-size: 1.375rem; letter-spacing: -.04em; }
-.home-header-greeting { margin-top: .25rem; }
+.home-header-greeting { margin-top: 0; font-size: 0.8125rem; color: var(--muted-text); }
 .home-search-shortcut { display: flex; align-items: center; gap: .625rem; padding: 0 1rem; min-height: 44px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted-text); background: var(--surface); font-size: .8125rem; }
 .home-search-shortcut:hover { color: var(--app-text); border-color: var(--border-strong); }
 .home-header-icon-btn { min-width: 44px; min-height: 44px; }
@@ -71,7 +79,8 @@
 .discovery-card-main { display: block; width: 100%; text-align: left; cursor: pointer; border-radius: 14px; }
 .discovery-artwork { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 14px; background: var(--surface-strong); border: 1px solid var(--border); margin-bottom: .75rem; }
 .discovery-artwork-image { object-fit: cover; transition: transform 240ms ease, opacity 160ms ease; }
-.discovery-card:hover .discovery-artwork-image { transform: scale(1.035); opacity: .8; }
+.discovery-card:hover .discovery-artwork-image { transform: scale(1.035); opacity: .85; }
+.discovery-card:hover .discovery-artwork-image.yt-thumb-fill { transform: scale(1.41); opacity: .85; }
 .discovery-card-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.8em; font-size: .875rem; font-weight: 650; line-height: 1.4; letter-spacing: -.015em; color: var(--app-text); }
 .discovery-card-artist, .discovery-card-views { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; line-height: 1.6; color: var(--muted-text); }
 .discovery-card-artist { margin-top: .375rem; }

@@ -23,7 +23,7 @@ export default function SearchSuggestionList({ menu, listId, copy }) {
           <li key={term} role="presentation">
             <button type="button" role="option" tabIndex={-1} id={`${listId}-${index}`} aria-selected={menu.activeIndex === index}
               onPointerDown={event => event.preventDefault()} onPointerMove={() => menu.setActiveIndex(index)} onClick={() => menu.select(term)}
-              className={`flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-[var(--app-text)] transition-colors ${menu.activeIndex === index ? 'bg-pink-500/15' : 'hover:bg-[var(--surface-hover)]'}`}>
+              className={`flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-[var(--app-text)] transition-colors ${menu.activeIndex === index ? 'bg-[var(--surface-hover)]' : 'hover:bg-[var(--surface-hover)]'}`}>
               <Search size={15} className="shrink-0 text-[var(--muted-text)]" /><span className="truncate">{term}</span>
             </button>
           </li>

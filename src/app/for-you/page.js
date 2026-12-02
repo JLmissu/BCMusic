@@ -3,6 +3,7 @@
 import { Play, Sparkles } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
+import { artworkImageClass } from '@/lib/artwork';
 import { getDictionary } from '@/lib/i18n';
 import { decodeSongTitle } from '@/lib/song-title';
 import { useMusicStore, useSettingsStore } from '@/lib/store';
@@ -41,7 +42,7 @@ export default function ForYouPage() {
       <header className="px-4 pt-10 sm:px-8 sm:pt-12">
         <div className="mx-auto max-w-screen-xl text-center">
           <div className="mb-4 flex justify-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-400">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface-strong)] text-[var(--app-text)]">
               <Sparkles size={28} />
             </div>
           </div>
@@ -68,9 +69,9 @@ export default function ForYouPage() {
             <ul className="flex flex-col gap-3">
               {view.items.map((song) => (
                 <li key={song.id} className="surface-card flex items-center gap-4 rounded-2xl p-3">
-                  <div className="relative h-14 w-24 flex-shrink-0 overflow-hidden rounded-xl bg-[var(--surface-strong)]">
+                  <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-xl bg-[var(--surface-strong)]">
                     {song.thumbnail && (
-                      <Image src={song.thumbnail} alt="" fill sizes="96px" className="object-cover" />
+                      <Image src={song.thumbnail} alt="" fill sizes="56px" className={artworkImageClass(song.thumbnail, 'object-cover')} />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -82,9 +83,9 @@ export default function ForYouPage() {
                     onClick={() => startPlayback(song, view.items)}
                     aria-label={t.modal.playNow}
                     title={t.modal.playNow}
-                    className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-purple-500 to-pink-600 text-white transition hover:scale-105"
+                    className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--action-bg)] text-[var(--action-text)] transition-transform hover:scale-105"
                   >
-                    <Play fill="white" size={16} />
+                    <Play fill="currentColor" size={16} />
                   </button>
                 </li>
               ))}

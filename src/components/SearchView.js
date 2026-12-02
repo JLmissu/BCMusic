@@ -143,14 +143,14 @@ function SearchContent() {
             onChange={(e) => { setQuery(e.target.value); suggestions.open(); }}
             onKeyDown={suggestions.onKeyDown}
             placeholder={t.searchPage.placeholder}
-            className="w-full bg-[var(--surface)] hover:bg-[var(--surface-hover)] focus:bg-[var(--surface-strong)] text-[var(--app-text)] pl-12 pr-10 py-3 rounded-full border border-[var(--border)] focus:border-pink-500/50 outline-none transition-all text-sm font-medium shadow-inner sm:text-base sm:py-3.5"
+            className="w-full bg-[var(--surface)] hover:bg-[var(--surface-hover)] focus:bg-[var(--surface-strong)] text-[var(--app-text)] pl-12 pr-10 py-3 rounded-full border border-[var(--border)] focus:border-[var(--border-strong)] outline-none transition-colors text-sm font-medium sm:text-base sm:py-3.5"
           />
           {query && (
             <button
               type="button"
               aria-label={t.home.clearSearch}
               onClick={handleClearInput}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted-text)] hover:text-[var(--app-text)] p-0.5 rounded-full hover:bg-white/10 transition-all"
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted-text)] hover:text-[var(--app-text)] p-0.5 rounded-full hover:bg-white/10 transition-colors"
             >
               <X size={18} />
             </button>
@@ -160,7 +160,7 @@ function SearchContent() {
         </div>
         <button
           type="submit"
-          className="px-5 py-3 rounded-full bg-pink-500 hover:bg-pink-600 active:scale-95 text-white font-bold text-sm transition-all shadow-[0_0_20px_rgba(236,72,153,0.3)] flex-shrink-0 sm:px-6 sm:py-3.5 sm:text-base"
+          className="px-5 py-3 rounded-full bg-[var(--action-bg)] hover:opacity-90 active:scale-95 text-[var(--action-text)] font-bold text-sm transition-[transform,opacity] flex-shrink-0 sm:px-6 sm:py-3.5 sm:text-base"
         >
           {t.searchPage.button}
         </button>
@@ -200,7 +200,7 @@ function SearchContent() {
       {/* Main Content Area */}
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-4">
-          <Loader2 size={36} className="text-pink-500 animate-spin" />
+          <Loader2 size={36} className="text-[var(--app-text)] animate-spin" />
           <p className="text-sm font-medium text-[var(--muted-text)]">
             {t.searchPage.searching}
           </p>
@@ -209,7 +209,7 @@ function SearchContent() {
         /* Results Section */
         <div className="mt-6 animate-fade-in">
           <h2 className="text-lg font-bold mb-4 text-[var(--app-text)]">
-            {t.searchPage.resultsFor} <span className="text-pink-400">&quot;{activeSearch}&quot;</span>
+            {t.searchPage.resultsFor} <span className="text-[var(--app-text)]">&quot;{activeSearch}&quot;</span>
           </h2>
 
           {currentResponse?.error ? (
@@ -266,13 +266,13 @@ function SearchContent() {
         <div className="search-history-container mt-8 animate-fade-in">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-base font-bold text-[var(--app-text)] flex items-center gap-2 sm:text-lg">
-              <History size={18} className="text-pink-400" />
+              <History size={18} className="text-[var(--muted-text)]" />
               {t.searchPage.recentSearches}
             </h2>
             {searchHistory.length > 0 && (
               <button
                 onClick={clearSearchHistory}
-                className="text-xs font-semibold text-pink-400 hover:text-pink-300 transition-colors flex items-center gap-1"
+                className="text-xs font-semibold text-[var(--muted-text)] hover:text-[var(--app-text)] transition-colors flex items-center gap-1"
               >
                 <Trash2 size={13} />
                 {t.searchPage.clearAll}
@@ -291,18 +291,18 @@ function SearchContent() {
               {searchHistory.map((term, index) => (
                 <div
                   key={index}
-                  className="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--surface-hover)] transition-all group border border-[var(--border)]/30"
+                  className="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-[var(--surface)] hover:bg-[var(--surface-hover)] transition-colors group border border-[var(--border)]/30"
                 >
                   <button
                     onClick={() => handleRecentClick(term)}
-                    className="flex items-center gap-3 text-left font-medium text-sm text-[var(--app-text)] hover:text-pink-400 transition-colors flex-1"
+                    className="flex items-center gap-3 text-left font-medium text-sm text-[var(--app-text)] transition-colors flex-1"
                   >
                     <Search size={15} className="text-[var(--muted-text)]" />
                     <span>{term}</span>
                   </button>
                   <button
                     onClick={() => removeSearchHistory(term)}
-                    className="text-[var(--muted-text)] hover:text-red-400 p-1 rounded-full hover:bg-red-500/10 transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
+                    className="text-[var(--muted-text)] hover:text-red-400 p-1 rounded-full hover:bg-red-500/10 transition-colors md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
                     aria-label={`Remove ${term}`}
                   >
                     <X size={15} />
@@ -322,7 +322,7 @@ export default function SearchView() {
     <main className="app-shell relative pb-32 pt-6">
       <Suspense fallback={
         <div className="flex items-center justify-center min-h-[50vh]">
-          <Loader2 size={36} className="text-pink-500 animate-spin" />
+          <Loader2 size={36} className="text-[var(--app-text)] animate-spin" />
         </div>
       }>
         <SearchContent />

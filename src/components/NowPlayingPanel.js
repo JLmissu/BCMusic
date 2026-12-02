@@ -1,9 +1,10 @@
 "use client";
 
-import { ChevronDown, Heart, ListMusic, Music2, Pause, Play, Repeat, Repeat1, SkipBack, SkipForward, Volume2 } from 'lucide-react';
+import { ChevronDown, Heart, ListMusic, Music2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2 } from 'lucide-react';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useEffect, useRef, useState } from 'react';
+import { artworkImageClass } from '@/lib/artwork';
 import { getDictionary } from '@/lib/i18n';
 import { decodeSongTitle } from '@/lib/song-title';
 import { useMusicStore, useSettingsStore } from '@/lib/store';
@@ -20,9 +21,11 @@ export default function NowPlayingPanel() {
   const {
     currentSong, playlist, startPlayback, nowPlayingOpen, setNowPlayingOpen,
     favorites, addFavorite, removeFavorite, repeatMode, cycleRepeatMode,
+    shuffle, toggleShuffle,
   } = useMusicStore();
   const language = useSettingsStore(state => state.language);
   const volume = useSettingsStore(state => state.volume);
+  const dynamicBackground = useSettingsStore(state => state.dynamicBackground);
   const setVolume = useSettingsStore(state => state.setVolume);
   const t = getDictionary(language);
   const vi = language === 'vi';
@@ -30,9 +33,15 @@ export default function NowPlayingPanel() {
   const [playState, setPlayState] = useState(null);
   const [timing, setTiming] = useState(null);
   const [playbackError, setPlaybackError] = useState(null);
+  const [bgLayers, setBgLayers] = useState(() => ({ active: currentSong?.thumbnail || null, previous: null }));
+  const [tabHidden, setTabHidden] = useState(() => (typeof document !== 'undefined' ? Boolean(document.hidden) : false));
   const dialog = useRef(null);
   const isSeeking = useRef(false);
   const hasSong = Boolean(currentSong);
+  const currentThumb = currentSong?.thumbnail || null;
+  if (currentThumb !== bgLayers.active) {
+    setBgLayers({ active: currentThumb, previous: bgLayers.active });
+  }
   const isPlaying = playState?.songId === currentSong?.id && Boolean(playState?.isPlaying);
   const currentTime = timing && timing.songId === currentSong?.id ? timing.currentTime : 0;
   const duration = timing && timing.songId === currentSong?.id && timing.duration > 0
@@ -41,18 +50,30 @@ export default function NowPlayingPanel() {
   const lyricsDuration = Number(currentSong?.durationSeconds) || Math.round(duration);
 
   useEffect(() => {
+    const doc = typeof document !== 'undefined' ? document : null;
     const onPlayState = event => setPlayState(event.detail);
     const onTimeUpdate = event => { if (!isSeeking.current) setTiming(event.detail); };
     const onError = event => setPlaybackError(event.detail);
+    const onVisibility = () => { if (doc) setTabHidden(Boolean(doc.hidden)); };
     window.addEventListener('bcmusic:playstate', onPlayState);
     window.addEventListener('bcmusic:timeupdate', onTimeUpdate);
     window.addEventListener('bcmusic:playerror', onError);
+    doc?.addEventListener?.('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('bcmusic:playstate', onPlayState);
       window.removeEventListener('bcmusic:timeupdate', onTimeUpdate);
       window.removeEventListener('bcmusic:playerror', onError);
+      doc?.removeEventListener?.('visibilitychange', onVisibility);
     };
   }, []);
+
+  useEffect(() => {
+    if (!bgLayers.previous) return undefined;
+    const timer = setTimeout(() => {
+      setBgLayers(prev => (prev.previous ? { ...prev, previous: null } : prev));
+    }, 850);
+    return () => clearTimeout(timer);
+  }, [bgLayers.previous, bgLayers.active]);
 
   useEffect(() => {
     if (!nowPlayingOpen || !hasSong || !dialog.current) return;
@@ -105,10 +126,14 @@ export default function NowPlayingPanel() {
 
   return (
     <dialog ref={dialog} className="focus-player" aria-label={vi ? 'Trình phát nhạc' : 'Music player'}
+      data-playing={String(isPlaying && !tabHidden)}
       onCancel={event => { event.preventDefault(); close(); }}>
-      <div className="focus-player-background" aria-hidden="true">
-        {currentSong.thumbnail && <Image key={currentSong.thumbnail} src={currentSong.thumbnail} alt="" fill sizes="640px" className="focus-background-image" />}
-      </div>
+      {dynamicBackground !== false && (
+        <div className="focus-player-background" aria-hidden="true">
+          {bgLayers.previous && <Image key={`prev-${bgLayers.previous}`} src={bgLayers.previous} alt="" fill sizes="640px" className="focus-background-image focus-background-image--previous" />}
+          {bgLayers.active && <Image key={`curr-${bgLayers.active}`} src={bgLayers.active} alt="" fill sizes="640px" className="focus-background-image focus-background-image--current" />}
+        </div>
+      )}
       <div className="focus-player-shade" aria-hidden="true" />
       <header className="focus-player-header">
         <button type="button" className="focus-icon-button" aria-label={t.nowPlaying.close} onClick={close} autoFocus><ChevronDown size={23} /></button>
@@ -120,7 +145,7 @@ export default function NowPlayingPanel() {
         <section className="focus-player-record" aria-label={vi ? 'Điều khiển phát nhạc' : 'Playback controls'}>
           <div className="focus-player-artwork">
             {currentSong.thumbnail
-              ? <Image key={currentSong.thumbnail} src={currentSong.thumbnail} alt={title} fill sizes="(max-width: 767px) 70vw, 350px" className="focus-cover-image" priority />
+              ? <Image key={currentSong.thumbnail} src={currentSong.thumbnail} alt={title} fill sizes="(max-width: 767px) 70vw, 350px" className={artworkImageClass(currentSong.thumbnail, 'focus-cover-image')} priority />
               : <Music2 size={72} strokeWidth={1} />}
             <button type="button" className={`focus-artwork-favorite${isFavorited ? ' focus-artwork-favorite--active' : ''}`}
               aria-label={vi ? 'Yêu thích' : 'Favourite'} aria-pressed={isFavorited} onClick={favorite}>
@@ -140,15 +165,19 @@ export default function NowPlayingPanel() {
             <div><span>{formatTime(currentTime)}</span><span>{formatTime(duration)}</span></div>
           </div>
           <div className="focus-player-controls">
-            <button type="button" className="focus-icon-button" aria-label={t.player.previous} onClick={() => command('previous')}><SkipBack size={24} fill="currentColor" /></button>
-            <button type="button" className="focus-play-button" aria-label={isPlaying ? t.player.pause : t.player.play} onClick={() => command('toggleplay')}>
-              {isPlaying ? <Pause size={27} fill="currentColor" /> : <Play size={27} fill="currentColor" />}
+            <button type="button" className={`focus-icon-button focus-secondary-control${shuffle ? ' focus-secondary-control--active' : ''}`}
+              aria-label={t.player.shuffle} aria-pressed={Boolean(shuffle)} onClick={() => toggleShuffle?.()}>
+              <Shuffle size={18} />
             </button>
-            <button type="button" className="focus-icon-button" aria-label={t.player.next} onClick={() => command('next')}><SkipForward size={24} fill="currentColor" /></button>
-            <button type="button" className={`focus-icon-button focus-repeat${repeatMode !== 'off' ? ' focus-repeat--active' : ''}`}
+            <button type="button" className="focus-icon-button" aria-label={t.player.previous} onClick={() => command('previous')}><SkipBack size={23} fill="currentColor" /></button>
+            <button type="button" className="focus-play-button" aria-label={isPlaying ? t.player.pause : t.player.play} onClick={() => command('toggleplay')}>
+              {isPlaying ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" className="ml-0.5" />}
+            </button>
+            <button type="button" className="focus-icon-button" aria-label={t.player.next} onClick={() => command('next')}><SkipForward size={23} fill="currentColor" /></button>
+            <button type="button" className={`focus-icon-button focus-secondary-control${repeatMode !== 'off' ? ' focus-secondary-control--active' : ''}`}
               aria-label={repeatMode === 'off' ? t.player.repeatOff : repeatMode === 'all' ? t.player.repeatAll : t.player.repeatOne}
-              aria-pressed={repeatMode !== 'off'} onClick={cycleRepeatMode}>
-              {repeatMode === 'one' ? <Repeat1 size={19} /> : <Repeat size={19} />}
+              aria-pressed={repeatMode !== 'off'} onClick={() => cycleRepeatMode?.()}>
+              {repeatMode === 'one' ? <Repeat1 size={18} /> : <Repeat size={18} />}
             </button>
           </div>
           <label className="focus-player-volume"><Volume2 size={16} /><span className="sr-only">{t.settings.volume}</span>

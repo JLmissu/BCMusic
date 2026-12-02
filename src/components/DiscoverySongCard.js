@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { Music2, Play } from 'lucide-react';
+import { artworkImageClass } from '@/lib/artwork';
 import { decodeSongTitle } from '@/lib/song-title';
 import { formatViewCount, getDictionary } from '@/lib/i18n';
 import { useMusicStore, useSettingsStore } from '@/lib/store';
@@ -20,7 +21,7 @@ export default function DiscoverySongCard({ song, playlist, rank }) {
     <article className={`discovery-card${selected ? ' is-current' : ''}`}>
       <button type="button" className="discovery-card-main" aria-label={`${vi ? 'Xem bài hát' : 'Track details'}: ${title}`} onClick={() => setViewingSong(song, playlist)} onDoubleClick={play}>
         <span className="discovery-artwork">
-          {song.thumbnail ? <Image src={song.thumbnail} alt="" fill sizes="(max-width: 640px) 152px, 192px" draggable={false} className="discovery-artwork-image" /> : <Music2 size={40} aria-hidden="true" />}
+          {song.thumbnail ? <Image src={song.thumbnail} alt="" fill sizes="(max-width: 640px) 152px, 192px" draggable={false} className={artworkImageClass(song.thumbnail, 'discovery-artwork-image')} /> : <Music2 size={40} aria-hidden="true" />}
           {rank && <span className="discovery-rank">{String(rank).padStart(2, '0')}</span>}
           {selected && <span className="discovery-current-label">{vi ? 'Đã chọn' : 'Selected'}</span>}
         </span>

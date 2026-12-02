@@ -1,5 +1,6 @@
 "use client";
 
+import { artworkImageClass } from '@/lib/artwork';
 import { decodeSongTitle } from '@/lib/song-title';
 
 import Image from 'next/image';
@@ -39,8 +40,6 @@ export default function SongCard({ song, playlist }) {
       onDoubleClick={playSong}
       className="surface-card surface-card-hover group relative cursor-pointer select-none overflow-hidden rounded-3xl p-4 sm:p-5"
     >
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-pink-500/10 via-transparent to-cyan-500/10 opacity-0 transition-opacity group-hover:opacity-100" />
-
       <div className="relative z-10 flex items-center gap-5 sm:gap-6">
         <div className="relative h-24 w-40 flex-shrink-0 overflow-hidden rounded-2xl bg-[var(--surface-strong)] shadow-lg sm:h-32 sm:w-56">
           {song.thumbnail && (
@@ -49,7 +48,7 @@ export default function SongCard({ song, playlist }) {
               alt=""
               fill
               sizes="(max-width: 640px) 160px, 224px"
-              className="object-cover"
+              className={artworkImageClass(song.thumbnail, 'object-cover')}
             />
           )}
           <div className="absolute inset-0 bg-black/45 opacity-0 transition-opacity group-hover:opacity-100" />
@@ -57,10 +56,10 @@ export default function SongCard({ song, playlist }) {
 
         <div className="flex min-w-0 flex-1 flex-col justify-center">
           <h3
-            className="line-clamp-2 text-lg font-bold text-[var(--app-text)] transition-colors group-hover:text-pink-400 sm:text-xl">{decodeSongTitle(song.title)}</h3>
+            className="line-clamp-2 text-lg font-bold text-[var(--app-text)] transition-colors sm:text-xl">{decodeSongTitle(song.title)}</h3>
           <p className="muted-text mt-2 text-sm sm:text-base">{primaryMeta}</p>
           {secondaryMeta && (
-            <p className="mt-1 truncate text-xs font-medium text-pink-400/90 sm:text-sm">{secondaryMeta}</p>
+            <p className="muted-text mt-1 truncate text-xs font-medium sm:text-sm">{secondaryMeta}</p>
           )}
         </div>
       </div>

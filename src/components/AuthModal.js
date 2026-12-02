@@ -107,7 +107,7 @@ function AuthModalDialog({ mode, setMode, onClose }) {
         {/* Title + close */}
         <div className="auth-modal-header">
           <h2 className="auth-modal-title">
-            {isLogin ? 'Chào mừng trở lại 👋' : 'Tạo tài khoản mới ✨'}
+            {isLogin ? 'Chào mừng trở lại' : 'Tạo tài khoản mới'}
           </h2>
           <p className="auth-modal-subtitle">
             {isLogin
@@ -246,7 +246,7 @@ export default function AuthModal() {
               <User size={16} />
             </div>
           )}
-          <span className="auth-user-name group-hover:text-pink-500 transition-colors">
+          <span className="auth-user-name transition-colors">
             {session.user.username || session.user.name}
           </span>
         </Link>
