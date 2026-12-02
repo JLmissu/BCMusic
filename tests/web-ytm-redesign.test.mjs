@@ -462,7 +462,10 @@ test('YouTube API requests snippet thumbnails, NowPlaying reading pane has frost
   assert.ok(youtubeJs.includes('part=snippet,statistics,contentDetails'), 'youtube.js must request snippet thumbnails at 0 extra quota');
   assert.ok(youtubeJs.includes('thumbs?.maxres?.url'), 'youtube.js must prefer maxres YouTube cover thumbnails');
   assert.ok(nowPlayingCss.includes('minmax(300px,430px)'), 'NowPlaying stage must widen cover artwork frame');
-  assert.ok(nowPlayingCss.includes('backdrop-filter: blur(22px)'), 'NowPlaying reading pane must render inside a frosted box');
+  const readingRule = nowPlayingCss.match(/\.focus-player-reading\s*\{[^}]*\}/)?.[0] || '';
+  const tabsRule = nowPlayingCss.match(/\.focus-player-tabs\s*\{[^}]*\}/)?.[0] || '';
+  assert.equal(readingRule.includes('backdrop-filter'), false, 'NowPlaying lyrics area must stay open without an outer box');
+  assert.ok(tabsRule.includes('backdrop-filter: blur(18px)'), 'NowPlaying 3-tab rail (Lyrics / Up next / Details) must have its own frosted box');
   assert.ok(playerJs.includes('setInterval(syncTime, 150)'), 'Player must poll YouTube playback time at <= 200ms so lyrics stay synced');
   assert.ok(lyricsPanelJs.includes('LYRIC_SYNC_LEAD_SECONDS'), 'LyricsPanel must compensate slight smooth-scroll/render latency');
 });

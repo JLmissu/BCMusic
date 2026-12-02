@@ -42,21 +42,21 @@
 .focus-secondary-control--active { color: #fff; background: #ffffff1f; }
 .focus-player-volume { display: flex; align-items: center; gap: 12px; width: 65%; margin: 0 auto; color: #ffffff80; }
 .focus-player-volume input { height: 3px; }
-.focus-player-reading { height: 100%; min-height: 0; display: flex; flex-direction: column; padding: 20px 28px; border-radius: 20px; background: rgba(10, 12, 18, .58); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(22px) saturate(1.15); -webkit-backdrop-filter: blur(22px) saturate(1.15); box-shadow: 0 20px 56px rgba(0, 0, 0, .36); animation: focus-player-enter .55s ease both; }
-.focus-player-tabs { display: inline-flex; align-items: center; align-self: flex-start; gap: 4px; flex-shrink: 0; margin-bottom: 16px; padding: 4px; border-radius: 12px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); }
-.focus-player-tabs > button { padding: 8px 16px; border: 0; border-radius: 8px; color: rgba(255, 255, 255, .80); font-size: 13px; font-weight: 500; transition: color .2s, background .2s; }
-.focus-player-tabs > button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+.focus-player-reading { height: 100%; min-height: 0; display: flex; flex-direction: column; padding-top: 12px; animation: focus-player-enter .55s ease both; }
+.focus-player-tabs { display: inline-flex; align-items: center; align-self: flex-start; gap: 4px; flex-shrink: 0; margin-bottom: 18px; padding: 4px; border-radius: 12px; background: rgba(10, 12, 18, .54); border: 1px solid rgba(255, 255, 255, .16); backdrop-filter: blur(18px) saturate(1.15); -webkit-backdrop-filter: blur(18px) saturate(1.15); box-shadow: 0 8px 24px rgba(0, 0, 0, .26); }
+.focus-player-tabs > button { padding: 8px 16px; border: 0; border-radius: 8px; color: rgba(255, 255, 255, .84); font-size: 13px; font-weight: 500; transition: color .2s, background .2s; }
+.focus-player-tabs > button:hover { color: #fff; background: rgba(255, 255, 255, .10); }
 .focus-player-tabs > button[aria-pressed=true] { color: #09090b; background: #ffffff; font-weight: 600; }
 .focus-lyrics { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.focus-lyrics-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 2px 0 14px; border-bottom: 1px solid rgba(255, 255, 255, .10); margin-bottom: 8px; flex-wrap: wrap; }
+.focus-lyrics-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 2px 0 16px; flex-wrap: wrap; }
 .focus-lyrics-heading > div { display: flex; align-items: baseline; gap: 12px; }
 .focus-lyrics-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.focus-lyrics-heading h2 { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, .88); }
-.focus-lyrics-heading a { font-size: 11px; color: rgba(255, 255, 255, .68); }
+.focus-lyrics-heading h2 { font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, .82); text-shadow: 0 1px 6px rgba(0, 0, 0, .55); }
+.focus-lyrics-heading a { font-size: 10px; color: rgba(255, 255, 255, .64); text-shadow: 0 1px 6px rgba(0, 0, 0, .55); }
 .focus-lyrics-heading a:hover { color: #fff; }
-.focus-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 12px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 30px; background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .90); font-size: 11px; font-weight: 500; transition: color .2s, background .2s, border-color .2s; }
-.focus-pill:hover { color: #fff; background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .40); }
-.focus-pill[aria-pressed=true] { background: rgba(255, 255, 255, .18); border-color: rgba(255, 255, 255, .36); color: #fff; }
+.focus-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 12px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 30px; background: rgba(10, 12, 18, .38); backdrop-filter: blur(10px); color: rgba(255, 255, 255, .88); font-size: 11px; transition: color .2s, background .2s, border-color .2s; }
+.focus-pill:hover { color: #fff; background: rgba(10, 12, 18, .54); border-color: rgba(255, 255, 255, .45); }
+.focus-pill[aria-pressed=true] { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .36); color: #fff; }
 .focus-lyrics-search { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .focus-lyrics-search input { flex: 1 1 120px; min-width: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .08); color: inherit; font-size: 12px; }
 .focus-lyrics-search input::placeholder { color: rgba(255, 255, 255, .58); }
@@ -121,7 +121,7 @@
   .focus-player-artwork { width: min(100%,76vw); margin: 0 auto; }
   .focus-player-track { margin: 16px 0 0; text-align: center; }
   .focus-player-track h1 { font-size: 17px; }
-  .focus-player-reading { width: 100%; height: 65dvh; min-height: 420px; padding: 16px 18px; border-radius: 18px; }
+  .focus-player-reading { width: 100%; height: 65dvh; min-height: 420px; padding: 0; }
   .focus-player-tabs { width: 100%; gap: 4px; }
   .focus-player-tabs > button { flex: 1; padding: 8px 10px; font-size: 12px; }
   .focus-lyric-line { font-size: 30px; }
