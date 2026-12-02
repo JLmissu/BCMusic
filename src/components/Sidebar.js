@@ -40,6 +40,7 @@ export default function Sidebar({ expanded = false }) {
               href={item.href}
               className={`sidebar-nav-item ${active ? 'is-active' : ''}`}
               aria-current={active ? 'page' : undefined}
+              aria-label={t.sidebar[item.key]}
               title={t.sidebar[item.key]}
             >
               <Icon size={20} strokeWidth={active ? 2.1 : 1.65} />

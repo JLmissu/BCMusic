@@ -165,8 +165,10 @@ select {
   align-items: center;
   justify-content: center;
   gap: 0.25rem;
-  padding: 0.65rem 0.4rem;
-  width: 100%;
+  width: 44px;
+  height: 44px;
+  margin-inline: auto;
+  padding: 0;
   color: var(--muted-text);
   text-decoration: none;
   transition: color 180ms ease, background 180ms ease;
@@ -177,8 +179,11 @@ select {
   flex-direction: row;
   justify-content: flex-start;
   gap: 0.875rem;
+  width: 100%;
+  height: auto;
   min-height: 44px;
-  padding: 0.65rem 0.875rem;
+  margin-inline: 0;
+  padding: 0.6rem 0.875rem;
 }
 
 .sidebar-nav-item:hover {
@@ -192,16 +197,16 @@ select {
 }
 
 .sidebar-nav-label {
-  font-size: 10px;
+  display: none;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
-  text-align: center;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .sidebar.is-expanded .sidebar-nav-label {
-  font-size: 13px;
-  text-align: left;
-  white-space: nowrap;
+  display: inline;
 }
 
 /* ══════════════════════════════════════════════════
@@ -1475,7 +1480,7 @@ select {
 
 .player-inner {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 1.25rem;
   max-width: 100%;
@@ -1483,11 +1488,12 @@ select {
   height: 76px;
 }
 
-/* Controls (left, YTM order) */
+/* Controls (center, YTM / ytm-rs order) */
 .player-controls-left {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  justify-self: center;
+  gap: 0.5rem;
   flex-shrink: 0;
 }
 
@@ -1556,18 +1562,19 @@ select {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  margin-right: 0.25rem;
 }
 
-/* Song Info + Favorite (center) */
+/* Song Info + Favorite (left) */
 .player-center-track {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
+  justify-content: flex-start;
+  justify-self: start;
+  gap: 0.5rem;
   min-width: 0;
-  max-width: 520px;
-  margin: 0 auto;
-  width: 100%;
+  max-width: 100%;
+  margin: 0;
 }
 
 .player-song-info {
@@ -1575,7 +1582,7 @@ select {
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
-  flex: 1;
+  flex: 0 1 auto;
   text-align: left;
   cursor: pointer;
 }
@@ -1598,12 +1605,13 @@ select {
   flex-shrink: 0;
 }
 
-/* Right actions */
+/* Right actions (time + sleep + volume + lyrics + close) */
 .player-right-actions {
   display: none;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
   justify-content: flex-end;
+  justify-self: end;
   flex-shrink: 0;
 }
 
@@ -1759,7 +1767,7 @@ select {
 
 .home-header-categories {
   max-width: 80rem;
-  margin: 0 auto;
+  margin: 0 auto 2rem;
 }
 
 /* ══════════════════════════════════════════════════
@@ -2231,82 +2239,102 @@ select {
 .sidebar-auth {
   margin-top: auto;
   width: 100%;
-  padding: 0.6rem 0.4rem;
+  padding: 0.4rem 0.25rem 0.25rem;
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
 }
 
 .auth-icon-buttons {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
   width: 100%;
+}
+
+.sidebar.is-expanded .auth-icon-buttons {
+  flex-direction: row;
+  justify-content: center;
+  gap: 0.5rem;
 }
 
 .auth-icon-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--surface-strong);
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
   color: var(--muted-text);
-  transition: color 180ms ease, background 180ms ease, border-color 180ms ease, transform 180ms ease;
+  transition: color 180ms ease, background 180ms ease, transform 180ms ease;
 }
 
 .auth-icon-btn:hover {
   color: var(--app-text);
   background: var(--surface-hover);
-  border-color: var(--border-strong);
   transform: scale(1.06);
 }
 
 .auth-icon-btn--accent {
-  background: var(--surface-strong);
-  border-color: var(--border-strong);
+  background: transparent;
   color: var(--app-text);
 }
 
 .auth-icon-btn--accent:hover {
   background: var(--action-bg);
   color: var(--action-text);
-  border-color: transparent;
 }
 
 .auth-user-info {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
   width: 100%;
 }
 
+.sidebar.is-expanded .auth-user-info {
+  flex-direction: row;
+  justify-content: space-between;
+  padding-inline: 0.35rem;
+}
+
+.sidebar.is-expanded .auth-user-link {
+  flex-direction: row;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
 .auth-user-avatar {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--action-bg);
   color: var(--action-text);
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .auth-user-name {
-  font-size: 9px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   color: var(--app-text);
   text-align: center;
-  max-width: 56px;
+  max-width: 110px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sidebar:not(.is-expanded) .auth-user-name {
+  display: none;
 }
 
 .auth-logout-btn {
@@ -2317,6 +2345,7 @@ select {
   height: 28px;
   border-radius: 50%;
   color: var(--muted-text);
+  flex-shrink: 0;
   transition: color 180ms ease, background 180ms ease, transform 180ms ease;
 }
 

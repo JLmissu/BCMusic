@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Heart, ListMusic, Music2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2 } from 'lucide-react';
+import { ChevronDown, Heart, ListMusic, Music2 } from 'lucide-react';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useEffect, useRef, useState } from 'react';
@@ -11,22 +11,14 @@ import { useMusicStore, useSettingsStore } from '@/lib/store';
 import LyricsPanel from '@/components/LyricsPanel';
 import NowPlayingDetails from '@/components/NowPlayingDetails';
 
-function formatTime(value) {
-  const seconds = Math.max(0, Math.floor(Number(value) || 0));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
-
 export default function NowPlayingPanel() {
   const { data: session } = useSession();
   const {
     currentSong, playlist, startPlayback, nowPlayingOpen, setNowPlayingOpen,
-    favorites, addFavorite, removeFavorite, repeatMode, cycleRepeatMode,
-    shuffle, toggleShuffle,
+    favorites, addFavorite, removeFavorite,
   } = useMusicStore();
   const language = useSettingsStore(state => state.language);
-  const volume = useSettingsStore(state => state.volume);
   const dynamicBackground = useSettingsStore(state => state.dynamicBackground);
-  const setVolume = useSettingsStore(state => state.setVolume);
   const t = getDictionary(language);
   const vi = language === 'vi';
   const [view, setView] = useState('lyrics');
@@ -36,7 +28,6 @@ export default function NowPlayingPanel() {
   const [bgLayers, setBgLayers] = useState(() => ({ active: currentSong?.thumbnail || null, previous: null }));
   const [tabHidden, setTabHidden] = useState(() => (typeof document !== 'undefined' ? Boolean(document.hidden) : false));
   const dialog = useRef(null);
-  const isSeeking = useRef(false);
   const hasSong = Boolean(currentSong);
   const currentThumb = currentSong?.thumbnail || null;
   if (currentThumb !== bgLayers.active) {
@@ -52,13 +43,16 @@ export default function NowPlayingPanel() {
   useEffect(() => {
     const doc = typeof document !== 'undefined' ? document : null;
     const onPlayState = event => setPlayState(event.detail);
-    const onTimeUpdate = event => { if (!isSeeking.current) setTiming(event.detail); };
+    const onTimeUpdate = event => setTiming(event.detail);
     const onError = event => setPlaybackError(event.detail);
     const onVisibility = () => { if (doc) setTabHidden(Boolean(doc.hidden)); };
     window.addEventListener('bcmusic:playstate', onPlayState);
     window.addEventListener('bcmusic:timeupdate', onTimeUpdate);
     window.addEventListener('bcmusic:playerror', onError);
     doc?.addEventListener?.('visibilitychange', onVisibility);
+    if (window.dispatchEvent && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('bcmusic:requestplaystate'));
+    }
     return () => {
       window.removeEventListener('bcmusic:playstate', onPlayState);
       window.removeEventListener('bcmusic:timeupdate', onTimeUpdate);
@@ -81,21 +75,23 @@ export default function NowPlayingPanel() {
     const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    if (!element.open) element.showModal();
+    // Non-modal dialog keeps the persistent bottom Player bar visible and interactive above z-index 72.
+    if (!element.open) {
+      if (typeof element.show === 'function') element.show();
+      else element.open = true;
+    }
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setNowPlayingOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
     return () => {
+      window.removeEventListener('keydown', onKeyDown);
       if (element.open) element.close();
       document.body.style.overflow = previousOverflow;
       if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
-      isSeeking.current = false;
     };
-  }, [nowPlayingOpen, hasSong]);
+  }, [nowPlayingOpen, hasSong, setNowPlayingOpen]);
 
-  const seek = event => {
-    const time = Math.max(0, Math.min(duration || 0, Number(event.target.value) || 0));
-    setTiming({ songId: currentSong?.id, currentTime: time, duration });
-    window.dispatchEvent(new CustomEvent('bcmusic:seekto', { detail: { time } }));
-  };
-  const command = type => window.dispatchEvent(new CustomEvent(`bcmusic:${type}`));
   const isFavorited = favorites?.some(song => song.id === currentSong?.id);
   const favorite = async () => {
     if (!session?.user?.id) {
@@ -142,7 +138,7 @@ export default function NowPlayingPanel() {
       </header>
 
       <div className="focus-player-stage">
-        <section className="focus-player-record" aria-label={vi ? 'Điều khiển phát nhạc' : 'Playback controls'}>
+        <section className="focus-player-record" aria-label={vi ? 'Thông tin bài đang phát' : 'Now playing track'}>
           <div className="focus-player-artwork">
             {currentSong.thumbnail
               ? <Image key={currentSong.thumbnail} src={currentSong.thumbnail} alt={title} fill sizes="(max-width: 767px) 70vw, 350px" className={artworkImageClass(currentSong.thumbnail, 'focus-cover-image')} priority />
@@ -152,37 +148,11 @@ export default function NowPlayingPanel() {
               <Heart size={17} fill={isFavorited ? 'currentColor' : 'none'} />
             </button>
           </div>
-          <div className="focus-player-track"><h1>{title}</h1><p>{artist}</p>
+          <div className="focus-player-track">
+            <h1>{title}</h1>
+            <p>{artist}</p>
             {playbackError?.songId === currentSong.id && playbackError.code && <p className="focus-player-error" role="status">{vi ? 'YouTube không phát được video này. Hãy thử bài khác.' : 'YouTube cannot play this recording. Try another track.'}</p>}
           </div>
-          <div className="focus-player-progress">
-            <input type="range" min={0} max={duration || 1} step={0.1} disabled={!duration}
-              value={Math.min(currentTime || 0, duration || 0)} aria-label={vi ? 'Vị trí phát' : 'Playback position'}
-              aria-valuetext={`${formatTime(currentTime)} / ${formatTime(duration)}`}
-              onPointerDown={() => { isSeeking.current = true; }} onPointerUp={() => { isSeeking.current = false; }}
-              onPointerCancel={() => { isSeeking.current = false; }} onChange={seek}
-              style={{ '--focus-progress': `${duration > 0 ? currentTime / duration * 100 : 0}%` }} />
-            <div><span>{formatTime(currentTime)}</span><span>{formatTime(duration)}</span></div>
-          </div>
-          <div className="focus-player-controls">
-            <button type="button" className={`focus-icon-button focus-secondary-control${shuffle ? ' focus-secondary-control--active' : ''}`}
-              aria-label={t.player.shuffle} aria-pressed={Boolean(shuffle)} onClick={() => toggleShuffle?.()}>
-              <Shuffle size={18} />
-            </button>
-            <button type="button" className="focus-icon-button" aria-label={t.player.previous} onClick={() => command('previous')}><SkipBack size={23} fill="currentColor" /></button>
-            <button type="button" className="focus-play-button" aria-label={isPlaying ? t.player.pause : t.player.play} onClick={() => command('toggleplay')}>
-              {isPlaying ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" className="ml-0.5" />}
-            </button>
-            <button type="button" className="focus-icon-button" aria-label={t.player.next} onClick={() => command('next')}><SkipForward size={23} fill="currentColor" /></button>
-            <button type="button" className={`focus-icon-button focus-secondary-control${repeatMode !== 'off' ? ' focus-secondary-control--active' : ''}`}
-              aria-label={repeatMode === 'off' ? t.player.repeatOff : repeatMode === 'all' ? t.player.repeatAll : t.player.repeatOne}
-              aria-pressed={repeatMode !== 'off'} onClick={() => cycleRepeatMode?.()}>
-              {repeatMode === 'one' ? <Repeat1 size={18} /> : <Repeat size={18} />}
-            </button>
-          </div>
-          <label className="focus-player-volume"><Volume2 size={16} /><span className="sr-only">{t.settings.volume}</span>
-            <input type="range" min={0} max={100} value={volume ?? 80} onChange={event => setVolume(Number(event.target.value))} />
-          </label>
         </section>
 
         <section className="focus-player-reading">

@@ -233,7 +233,7 @@ export default function AuthModal() {
     const avatar = session.user.image;
     return (
       <div className="auth-user-info">
-        <Link href="/profile" className="flex flex-col items-center gap-1 group" title="Xem hồ sơ">
+        <Link href="/profile" className="auth-user-link flex flex-col items-center gap-1 group" title="Xem hồ sơ">
           {avatar ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img

@@ -45,6 +45,7 @@ export default function Player() {
     setCurrentSong,
     repeatMode,
     cycleRepeatMode,
+    nowPlayingOpen,
     toggleNowPlaying,
     setNowPlayingOpen,
     favorites,
@@ -682,9 +683,54 @@ export default function Player() {
         />
       </div>
 
-      {/* ─── Visible Player UI (YTM layout) ──────────── */}
+      {/* ─── Visible Player UI (track left, controls center, actions right) ──────────── */}
       <div className="player-inner">
-        {/* Left: Playback controls + timestamp (Desktop) */}
+        {/* Left: Song info + quick favorite */}
+        <div className="player-center-track">
+          <button
+            type="button"
+            aria-label={t.player.showDetails}
+            onClick={toggleNowPlaying}
+            className="player-song-info"
+          >
+            <div className="player-thumb">
+              {currentSong.thumbnail && (
+                <Image
+                  src={currentSong.thumbnail}
+                  alt={t.player.coverAlt}
+                  width={48}
+                  height={48}
+                  className={artworkImageClass(currentSong.thumbnail, 'h-full w-full object-cover')}
+                />
+              )}
+            </div>
+            <div className="player-song-text">
+              <p className="truncate text-sm font-semibold text-[var(--app-text)]">
+                {decodeSongTitle(currentSong.title)}
+              </p>
+              <p className="muted-text truncate text-xs">
+                {decodeSongTitle(currentSong.artist)}
+                {isSoundCloud && (
+                  <span className="ml-2 inline-flex items-center rounded border border-[var(--border)] bg-[var(--surface-strong)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--app-text)]">
+                    SC
+                  </span>
+                )}
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            aria-label={t.player.favorite}
+            aria-pressed={Boolean(isFavorited)}
+            onClick={handleFavoriteToggle}
+            className={`player-control-btn player-center-favorite ${isFavorited ? 'is-active' : 'muted-text'}`}
+          >
+            <Heart size={18} fill={isFavorited ? 'currentColor' : 'none'} />
+          </button>
+        </div>
+
+        {/* Center: Playback controls */}
         <div className="player-controls-left">
           <div className="player-controls-buttons">
             <button
@@ -740,58 +786,13 @@ export default function Player() {
               {repeatMode !== 'off' && <span className="player-active-dot" aria-hidden="true" />}
             </button>
           </div>
+        </div>
+
+        {/* Right: Timestamp + extra actions */}
+        <div className="player-right-actions">
           <span className="player-time-readout">
             {formatTime(currentTime)} / {formatTime(duration)}
           </span>
-        </div>
-
-        {/* Center: Song info + quick favorite */}
-        <div className="player-center-track">
-          <button
-            type="button"
-            aria-label={t.player.showDetails}
-            onClick={toggleNowPlaying}
-            className="player-song-info"
-          >
-            <div className="player-thumb">
-              {currentSong.thumbnail && (
-                <Image
-                  src={currentSong.thumbnail}
-                  alt={t.player.coverAlt}
-                  width={48}
-                  height={48}
-                  className={artworkImageClass(currentSong.thumbnail, 'h-full w-full object-cover')}
-                />
-              )}
-            </div>
-            <div className="player-song-text">
-              <p className="truncate text-sm font-semibold text-[var(--app-text)]">
-                {decodeSongTitle(currentSong.title)}
-              </p>
-              <p className="muted-text truncate text-xs">
-                {decodeSongTitle(currentSong.artist)}
-                {isSoundCloud && (
-                  <span className="ml-2 inline-flex items-center rounded border border-[var(--border)] bg-[var(--surface-strong)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--app-text)]">
-                    SC
-                  </span>
-                )}
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            aria-label={t.player.favorite}
-            aria-pressed={Boolean(isFavorited)}
-            onClick={handleFavoriteToggle}
-            className={`player-control-btn player-center-favorite ${isFavorited ? 'is-active' : 'muted-text'}`}
-          >
-            <Heart size={18} fill={isFavorited ? 'currentColor' : 'none'} />
-          </button>
-        </div>
-
-        {/* Right: Extra actions */}
-        <div className="player-right-actions">
           <button
             type="button"
             aria-label={t.player.sleepTimer}
@@ -817,8 +818,9 @@ export default function Player() {
           <button
             type="button"
             aria-label={t.lyrics.open}
-            onClick={() => setNowPlayingOpen(true)}
-            className="player-control-btn muted-text"
+            aria-pressed={Boolean(nowPlayingOpen)}
+            onClick={toggleNowPlaying}
+            className={`player-control-btn ${nowPlayingOpen ? 'is-active' : 'muted-text'}`}
           >
             <FileText size={18} />
           </button>

@@ -1,5 +1,5 @@
 .focus-player {
-  position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none;
+  position: fixed; inset: 0; z-index: 72; width: 100%; max-width: none; height: 100dvh; max-height: none;
   margin: 0; border: 0; padding: 0; overflow: hidden; background: #0a0b10; color: #fff;
   font-family: var(--font-geist-sans), sans-serif;
 }
@@ -19,13 +19,13 @@
 .focus-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; flex-shrink: 0; color: #ffffffa8; border-radius: 50%; transition: color .2s, background .2s; }
 .focus-icon-button:hover { color: #fff; background: #ffffff12; }
 .focus-player :is(button,input,a,[tabindex]):focus-visible { outline: 2px solid #fff; outline-offset: 5px; }
-.focus-player-stage { position: relative; display: grid; grid-template-columns: minmax(230px,350px) minmax(0,1fr); gap: clamp(64px,9vw,150px); align-items: center; max-width: 1220px; height: calc(100dvh - 84px); margin: 0 auto; padding: 30px 48px 64px; }
+.focus-player-stage { position: relative; display: grid; grid-template-columns: minmax(240px,360px) minmax(0,1fr); gap: clamp(64px,9vw,150px); align-items: center; max-width: 1220px; height: calc(100dvh - 84px - 76px); margin: 0 auto; padding: 20px 48px 32px; }
 .focus-player-record { width: 100%; align-self: center; animation: focus-player-enter .45s ease both; }
 .focus-player-artwork { position: relative; width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: #ffffff08; display: grid; place-items: center; color: #ffffff30; box-shadow: 0 24px 64px rgba(0, 0, 0, .45); }
 .focus-cover-image { object-fit: cover; }
 .focus-artwork-favorite { position: absolute; bottom: 12px; right: 12px; display: grid; place-items: center; width: 34px; height: 34px; background: #0006; color: #fff; border: 1px solid #ffffff40; border-radius: 50%; backdrop-filter: blur(8px); }
 .focus-artwork-favorite--active { background: #fff; color: #09090b; border-color: #fff; }
-.focus-player-track { margin: 24px 0 26px; text-align: center; }
+.focus-player-track { margin: 20px 0 0; text-align: left; }
 .focus-player-track h1 { font-size: clamp(15px,1.4vw,20px); font-weight: 650; line-height: 1.35; letter-spacing: -.03em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .focus-player-track p { margin-top: 6px; color: #ffffff80; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .focus-player-track .focus-player-error { margin-top: 12px; color: #fed7aa; font-size: 11px; line-height: 1.5; white-space: normal; }
@@ -110,14 +110,14 @@
   .focus-player-track { margin: 18px 0; }
 }
 @media (max-width: 767px) {
-  .focus-player { overflow-y: auto; overscroll-behavior: contain; }
+  .focus-player { overflow-y: auto; overscroll-behavior: contain; padding-bottom: 64px; }
   .focus-player-header { height: 66px; padding: 0 16px; gap: 10px; }
   .focus-player-brand { gap: 12px; }
   .focus-player-brand span:last-child { font-size: 9px; }
-  .focus-player-stage { height: auto; min-height: calc(100dvh - 66px); display: flex; flex-direction: column; gap: 42px; padding: 20px 30px 36px; }
+  .focus-player-stage { height: auto; min-height: calc(100dvh - 66px - 64px); display: flex; flex-direction: column; gap: 32px; padding: 16px 24px 36px; }
   .focus-player-record { max-width: 310px; }
   .focus-player-artwork { width: min(100%,68vw); margin: 0 auto; }
-  .focus-player-track { margin: 22px 0; }
+  .focus-player-track { margin: 18px 0 0; text-align: center; }
   .focus-player-track h1 { font-size: 17px; }
   .focus-player-reading { width: 100%; height: 65dvh; min-height: 420px; padding: 0; }
   .focus-player-tabs { gap: 25px; }

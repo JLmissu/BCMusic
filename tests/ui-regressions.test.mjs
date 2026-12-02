@@ -157,7 +157,7 @@ test('Repeat All restarts a singleton SoundCloud queue when playback ends', asyn
   } finally { harness.unmount(); }
 });
 
-test('Now Playing next and previous buttons use the Player media controller', async () => {
+test('persistent Player next and previous controls remain active while Now Playing is open without duplicating controls', async () => {
   const player = await playerFixture();
   player.state.setState({ nowPlayingOpen: true });
   const panelHarness = createHookHarness();
@@ -168,11 +168,13 @@ test('Now Playing next and previous buttons use the Player media controller', as
     'next/image': { default: () => null },
   }, { window: player.browser, CustomEvent });
   try {
-    const tree = panelHarness.render(Panel);
+    const panelTree = panelHarness.render(Panel);
     panelHarness.flushEffects();
-    find(tree, node => node.type === 'button' && node.props['aria-label'] === 'Next song').props.onClick();
+    assert.equal(find(panelTree, node => node.type === 'button' && node.props['aria-label'] === 'Next song'), undefined);
+    const barTree = player.render();
+    find(barTree, node => node.type === 'button' && node.props['aria-label'] === 'Next song').props.onClick();
     assert.equal(player.calls.pause, 1, 'last-track Next must pause the actual media through Player');
-    find(tree, node => node.type === 'button' && node.props['aria-label'] === 'Previous song').props.onClick();
+    find(barTree, node => node.type === 'button' && node.props['aria-label'] === 'Previous song').props.onClick();
     assert.deepEqual(player.calls.seeks, [0]);
     assert.equal(player.calls.play, 1);
   } finally { panelHarness.unmount(); player.harness.unmount(); }

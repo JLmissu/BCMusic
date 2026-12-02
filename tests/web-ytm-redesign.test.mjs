@@ -142,10 +142,9 @@ test('ListenAgainSection displays history, favorites, and playlists as discovery
   harness.unmount();
 });
 
-test('NowPlayingPanel unifies Shuffle/Previous/Play/Next/Repeat controls with Player and applies full-bleed yt-thumb-fill', async () => {
+test('NowPlayingPanel opens non-modally under persistent Player bar, omits duplicate controls, and crops YouTube artwork', async () => {
   const harness = createHookHarness();
   const browser = new EventTarget();
-  let shuffled = 0;
   const MockImage = props => createElement('img', props);
   const currentSong = {
     id: 'cyber',
@@ -161,16 +160,12 @@ test('NowPlayingPanel unifies Shuffle/Previous/Play/Next/Repeat controls with Pl
         nowPlayingOpen: true,
         favorites: [],
         playlist: [currentSong],
-        repeatMode: 'off',
-        shuffle: false,
-        toggleShuffle: () => { shuffled++; },
         setNowPlayingOpen() {},
         startPlayback() {},
         addFavorite() {},
         removeFavorite() {},
-        cycleRepeatMode() {},
       }),
-      useSettingsStore: selector => selector({ language: 'vi', volume: 80, dynamicBackground: true }),
+      useSettingsStore: selector => selector({ language: 'vi', dynamicBackground: true }),
     },
     'next-auth/react': { useSession: () => ({ data: null }) },
     'next/image': { default: MockImage },
@@ -181,13 +176,22 @@ test('NowPlayingPanel unifies Shuffle/Previous/Play/Next/Repeat controls with Pl
   });
 
   const tree = harness.render(Panel);
-  const shuffleBtn = find(tree, node => node.type === 'button' && node.props['aria-label'] === 'Phát ngẫu nhiên');
-  assert.ok(shuffleBtn, 'NowPlayingPanel must expose Shuffle matching home Player bar');
-  shuffleBtn.props.onClick();
-  assert.equal(shuffled, 1);
+  const dialogNode = find(tree, node => node.type === 'dialog');
+  assert.ok(dialogNode);
+  let showCalled = 0;
+  let showModalCalled = 0;
+  dialogNode.props.ref.current = {
+    open: false,
+    show() { this.open = true; showCalled++; },
+    showModal() { this.open = true; showModalCalled++; },
+    close() { this.open = false; },
+  };
+  harness.flushEffects();
+  assert.equal(showCalled, 1, 'NowPlayingPanel must open non-modally so persistent bottom Player bar stays visible');
+  assert.equal(showModalCalled, 0, 'NowPlayingPanel must not use top-layer showModal() that hides Player bar');
 
-  const playBtn = find(tree, node => node.type === 'button' && node.props.className?.includes('focus-play-button'));
-  assert.ok(playBtn, 'NowPlayingPanel must keep white circular play button');
+  assert.equal(find(tree, node => node.type === 'button' && node.props.className?.includes('focus-play-button')), undefined, 'NowPlayingPanel should rely on shared bottom Player bar controls');
+  assert.equal(find(tree, node => node.type === 'input' && node.props.type === 'range'), undefined, 'NowPlayingPanel should not duplicate scrub or volume sliders');
 
   const coverImg = find(tree, node => (node.type === 'img' || node.type === MockImage) && node.props.className?.includes('focus-cover-image'));
   assert.ok(coverImg);
@@ -212,11 +216,15 @@ test('CSS and home page satisfy monochrome Graphite theme, Dynamic Background vi
   assert.equal(discoveryCss.includes('#ec4899'), false, 'discovery.css must remove AI pink accent');
   assert.ok(globalsCss.includes('.yt-thumb-fill'), 'globals.css must define .yt-thumb-fill for YouTube full-bleed thumbnails');
   assert.ok(globalsCss.includes('--player-bg: #09090b;'), 'globals.css dark player bar must be opaque to avoid bleed-through');
+  assert.ok(globalsCss.includes('margin: 0 auto 2rem;'), 'category row must keep comfortable spacing above Top Thịnh Hành');
+  assert.ok(globalsCss.includes('.sidebar-nav-label {\r\n  display: none;') || globalsCss.includes('.sidebar-nav-label {\n  display: none;'), 'collapsed sidebar must hide text labels');
   assert.equal(globalsCss.includes('rgba(15, 15, 16, 0.84)'), false, 'Dynamic Background scrim must not crush cover color to black');
+  assert.ok(nowPlayingCss.includes('z-index: 72;'), 'NowPlaying overlay must layer below persistent Player bar (z-index 75)');
   assert.ok(nowPlayingCss.includes('filter: blur(1.2px)'), 'inactive synced lyrics should soften with depth blur');
   assert.ok(nowPlayingCss.includes('.focus-lyric-line--active { color: #ffffff; filter: blur(0); }'), 'active synced lyric line must stay crisp');
   assert.equal(topbarJs.includes('type="search"'), false, 'Topbar search input must avoid native Chromium duplicate clear button');
   assert.equal(playerJs.includes('player-title-marquee'), false, 'Player bar must use clean single-line truncation instead of duplicate marquee copies');
+  assert.ok(playerJs.indexOf('player-center-track') < playerJs.indexOf('player-controls-left'), 'Player bar must place track info on the left and playback controls in the center');
   assert.ok(songModalJs.includes('whitespace-nowrap'), 'SongModal primary play CTA must stay single-line');
 
   const childrenPos = homeHeaderJs.indexOf('{!currentSearch && children}');

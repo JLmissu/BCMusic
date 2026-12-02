@@ -40,7 +40,7 @@
 }
 .sidebar { padding-inline: 6px; }
 .sidebar-nav-items { gap: 6px; }
-.sidebar-nav-item { border-radius: 12px; min-height: 60px; }
+.sidebar-nav-item { border-radius: 12px; min-height: 44px; }
 .sidebar-nav-item.is-active { border-left: 0; background: var(--surface-strong); color: var(--app-text); }
 .sidebar-nav-item.is-active svg { color: var(--app-text); }
 .sidebar-logo-img { box-shadow: none; }
