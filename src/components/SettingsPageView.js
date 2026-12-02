@@ -6,43 +6,16 @@ import { useSession } from 'next-auth/react';
 import { useRef, useState } from 'react';
 import { getDictionary } from '@/lib/i18n';
 import { useSettingsStore } from '@/lib/store';
-import { safeBackgroundImageUrl } from '@/lib/url-policy';
+import { safeBackgroundImageUrl, safeHttpsUrl } from '@/lib/url-policy';
+import {
+  deleteCustomWallpaperBlob,
+  processWallpaperFile,
+  saveCustomWallpaperBlob,
+  useResolvedBackgroundUrl,
+} from '@/lib/wallpaper-storage';
 
 const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5];
 const SECTION_IDS = ['appearance', 'playback', 'general', 'account', 'about'];
-
-function compressImageFile(file) {
-  return new Promise((resolve, reject) => {
-    if (!file || !/^image\/(jpeg|jpg|png|webp|gif)$/i.test(file.type || '')) {
-      reject(new Error('invalid_image'));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('read_failed'));
-    reader.onload = () => {
-      const img = new window.Image();
-      img.onerror = () => reject(new Error('decode_failed'));
-      img.onload = () => {
-        const maxDim = 1600;
-        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-        const width = Math.max(1, Math.round(img.width * scale));
-        const height = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('canvas_unavailable'));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
-      };
-      img.src = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
-  });
-}
 
 function SettingsSwitch({ checked, onChange, label }) {
   return (
@@ -70,6 +43,7 @@ export default function SettingsPageView() {
     dynamicBackground,
     backgroundMode,
     customBackgroundImage,
+    customBackgroundMeta,
     customBackgroundBlur,
     customBackgroundDim,
     searchHistory,
@@ -90,7 +64,7 @@ export default function SettingsPageView() {
   const [activeSection, setActiveSection] = useState('appearance');
   const [filterQuery, setFilterQuery] = useState('');
   const [urlDraft, setUrlDraft] = useState(() => (
-    customBackgroundImage && !customBackgroundImage.startsWith('data:') ? customBackgroundImage : ''
+    customBackgroundImage && customBackgroundImage.startsWith('https://') ? customBackgroundImage : ''
   ));
   const [imageError, setImageError] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -102,7 +76,8 @@ export default function SettingsPageView() {
   const effectiveMode = backgroundMode || (dynamicBackground === false ? 'off' : 'dynamic');
   const blurValue = Number.isFinite(Number(customBackgroundBlur)) ? Number(customBackgroundBlur) : 18;
   const dimValue = Number.isFinite(Number(customBackgroundDim)) ? Number(customBackgroundDim) : 48;
-  const safePreview = safeBackgroundImageUrl(customBackgroundImage);
+  const hasSavedCustom = Boolean(safeBackgroundImageUrl(customBackgroundImage));
+  const safePreview = useResolvedBackgroundUrl(hasSavedCustom ? customBackgroundImage : null);
   const normalizedFilter = filterQuery.trim().toLowerCase();
 
   const handleFileChange = async (event) => {
@@ -112,14 +87,11 @@ export default function SettingsPageView() {
     setImageError('');
     setUploading(true);
     try {
-      const dataUrl = await compressImageFile(file);
-      const valid = safeBackgroundImageUrl(dataUrl);
-      if (!valid) {
-        setImageError(s.invalidImage);
-      } else {
-        setCustomBackgroundImage(valid);
-        setUrlDraft('');
-      }
+      const processed = await processWallpaperFile(file);
+      const meta = { width: processed.width, height: processed.height };
+      const idbKey = await saveCustomWallpaperBlob(processed.blob, meta);
+      setCustomBackgroundImage(idbKey, meta);
+      setUrlDraft('');
     } catch {
       setImageError(s.invalidImage);
     } finally {
@@ -129,18 +101,20 @@ export default function SettingsPageView() {
 
   const handleApplyUrl = (event) => {
     event.preventDefault();
-    const valid = safeBackgroundImageUrl(urlDraft);
+    const valid = safeHttpsUrl(urlDraft.trim());
     if (!valid) {
       setImageError(s.invalidImage);
       return;
     }
     setImageError('');
-    setCustomBackgroundImage(valid);
+    void deleteCustomWallpaperBlob();
+    setCustomBackgroundImage(valid, null);
   };
 
   const handleClearImage = () => {
     setImageError('');
     setUrlDraft('');
+    void deleteCustomWallpaperBlob();
     clearCustomBackgroundImage();
   };
 
@@ -214,7 +188,7 @@ export default function SettingsPageView() {
                   <Upload size={15} aria-hidden="true" />
                   <span>{uploading ? (vi ? 'Đang xử lý...' : 'Processing...') : s.uploadImage}</span>
                 </button>
-                {safePreview && (
+                {hasSavedCustom && (
                   <button
                     type="button"
                     onClick={handleClearImage}
@@ -250,18 +224,21 @@ export default function SettingsPageView() {
                 </p>
               )}
 
-              {safePreview ? (
+              {hasSavedCustom ? (
                 <div className="settings-wallpaper-preview">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={safePreview}
-                    alt={s.customWallpaper}
-                    className="settings-wallpaper-preview-img"
-                    style={{
-                      filter: `blur(${Math.round(blurValue * 0.45)}px)`,
-                      transform: `scale(${(1 + blurValue * 0.0025).toFixed(3)})`,
-                    }}
-                  />
+                  {safePreview && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={safePreview}
+                      alt={s.customWallpaper}
+                      className="settings-wallpaper-preview-img"
+                      style={
+                        blurValue > 0
+                          ? { filter: `blur(${Math.round(blurValue * 0.45)}px)`, transform: `scale(${(1 + blurValue * 0.0025).toFixed(3)})` }
+                          : { filter: 'none', transform: 'none' }
+                      }
+                    />
+                  )}
                   <div
                     className="settings-wallpaper-preview-scrim"
                     style={{ background: `rgba(9, 10, 14, ${(dimValue / 100).toFixed(2)})` }}
@@ -270,6 +247,9 @@ export default function SettingsPageView() {
                     {effectiveMode === 'custom'
                       ? (vi ? 'Đang áp dụng làm ảnh nền' : 'Active custom wallpaper')
                       : (vi ? 'Ảnh đã lưu (chọn chế độ Ảnh tùy chỉnh để bật)' : 'Saved (switch mode to Custom image to apply)')}
+                    {customBackgroundMeta?.width && customBackgroundMeta?.height
+                      ? ` · ${customBackgroundMeta.width} × ${customBackgroundMeta.height}`
+                      : ''}
                   </span>
                 </div>
               ) : (

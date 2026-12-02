@@ -61,6 +61,7 @@ export const useSettingsStore = create(
       dynamicBackground: true,
       backgroundMode: 'dynamic',
       customBackgroundImage: '',
+      customBackgroundMeta: null,
       customBackgroundBlur: 18,
       customBackgroundDim: 48,
       recentPlaylistIds: [],
@@ -79,10 +80,11 @@ export const useSettingsStore = create(
         const next = ['dynamic', 'custom', 'off'].includes(mode) ? mode : 'dynamic';
         set({ backgroundMode: next, dynamicBackground: next !== 'off' });
       },
-      setCustomBackgroundImage: (url) => {
+      setCustomBackgroundImage: (url, meta = null) => {
         const clean = safeBackgroundImageUrl(url) || '';
         set((state) => ({
           customBackgroundImage: clean,
+          customBackgroundMeta: clean ? meta : null,
           ...(clean
             ? { backgroundMode: 'custom', dynamicBackground: true }
             : state.backgroundMode === 'custom'
@@ -92,6 +94,7 @@ export const useSettingsStore = create(
       },
       clearCustomBackgroundImage: () => set((state) => ({
         customBackgroundImage: '',
+        customBackgroundMeta: null,
         backgroundMode: state.backgroundMode === 'custom' ? 'dynamic' : state.backgroundMode,
       })),
       setCustomBackgroundBlur: (blur) => set({
@@ -128,6 +131,7 @@ export const useSettingsStore = create(
         dynamicBackground: state.dynamicBackground,
         backgroundMode: state.backgroundMode,
         customBackgroundImage: state.customBackgroundImage,
+        customBackgroundMeta: state.customBackgroundMeta,
         customBackgroundBlur: state.customBackgroundBlur,
         customBackgroundDim: state.customBackgroundDim,
         recentPlaylistIds: state.recentPlaylistIds,

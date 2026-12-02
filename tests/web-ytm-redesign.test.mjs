@@ -236,9 +236,11 @@ test('CSS and home page satisfy monochrome Graphite theme, Dynamic Background vi
   assert.ok(listenPos > 0 && rankPos > listenPos, 'Home page must render ListenAgainSection above RankingSection');
 });
 
-test('safeBackgroundImageUrl allows https and raster data URLs and rejects unsafe schemes', async () => {
+test('safeBackgroundImageUrl allows https, IndexedDB wallpaper sentinel, and raster data URLs while rejecting unsafe schemes', async () => {
   const { safeBackgroundImageUrl } = await loadModule('src/lib/url-policy.js');
   assert.equal(safeBackgroundImageUrl('https://images.example.com/wall.jpg'), 'https://images.example.com/wall.jpg');
+  assert.equal(safeBackgroundImageUrl('idb:custom-wallpaper?v=1796227000'), 'idb:custom-wallpaper?v=1796227000');
+  assert.equal(safeBackgroundImageUrl('idb:other-key'), null);
   const tinyJpg = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
   assert.equal(safeBackgroundImageUrl(tinyJpg), tinyJpg);
   assert.equal(safeBackgroundImageUrl('http://insecure.example.com/wall.jpg'), null);
@@ -247,13 +249,26 @@ test('safeBackgroundImageUrl allows https and raster data URLs and rejects unsaf
   assert.equal(safeBackgroundImageUrl(`data:image/png;base64,${'A'.repeat(1_600_000)}`), null);
 });
 
-test('DynamicBackground renders custom background image mode with blur and dim controls', async () => {
+test('computeWallpaperDimensions preserves original 4K images and keeps 10240x2880 ultrawide sharp at 4K vertical height', async () => {
+  const { computeWallpaperDimensions } = await loadModule('src/lib/wallpaper-storage.js');
+
+  // 4K 16:9 stays completely untouched (zero lossy re-encode).
+  assert.deepEqual({ ...computeWallpaperDimensions(3840, 2160) }, { width: 3840, height: 2160, needsResize: false });
+  // 1080p stays untouched.
+  assert.deepEqual({ ...computeWallpaperDimensions(1920, 1080) }, { width: 1920, height: 1080, needsResize: false });
+  // 10240x2880 dual-5K panorama keeps 4K height (2160px) and GPU-safe width (7680px), NOT crushed 1600x450!
+  assert.deepEqual({ ...computeWallpaperDimensions(10240, 2880) }, { width: 7680, height: 2160, needsResize: true });
+  // 8K 16:9 scales smoothly to crisp 4K (3840x2160).
+  assert.deepEqual({ ...computeWallpaperDimensions(7680, 4320) }, { width: 3840, height: 2160, needsResize: true });
+});
+
+test('DynamicBackground renders custom background image mode with blur=0 crisp filter:none and blur>0 soft filter', async () => {
   const harness = createHookHarness();
   let settings = {
     dynamicBackground: true,
     backgroundMode: 'custom',
     customBackgroundImage: 'https://images.example.com/sky.jpg',
-    customBackgroundBlur: 24,
+    customBackgroundBlur: 0,
     customBackgroundDim: 55,
   };
 
@@ -269,10 +284,15 @@ test('DynamicBackground renders custom background image mode with blur and dim c
     CustomEvent,
   });
 
-  const tree = harness.render(DynamicBackground);
+  let tree = harness.render(DynamicBackground);
   assert.equal(tree?.props['data-mode'], 'custom');
-  const img = find(tree, node => node.type === 'img');
+  let img = find(tree, node => node.type === 'img');
   assert.equal(img?.props.src, 'https://images.example.com/sky.jpg');
+  assert.equal(img?.props.style?.filter, 'none', 'blur=0 must disable CSS filter pass for pixel-sharp rendering');
+
+  settings = { ...settings, customBackgroundBlur: 24 };
+  tree = harness.render(DynamicBackground);
+  img = find(tree, node => node.type === 'img');
   assert.ok(String(img?.props.style?.filter || '').includes('blur(24px)'));
 
   settings = { ...settings, backgroundMode: 'off', dynamicBackground: false };

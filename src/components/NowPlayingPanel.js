@@ -9,6 +9,7 @@ import { getDictionary } from '@/lib/i18n';
 import { decodeSongTitle } from '@/lib/song-title';
 import { useMusicStore, useSettingsStore } from '@/lib/store';
 import { safeBackgroundImageUrl } from '@/lib/url-policy';
+import { useResolvedBackgroundUrl } from '@/lib/wallpaper-storage';
 import LyricsPanel from '@/components/LyricsPanel';
 import NowPlayingDetails from '@/components/NowPlayingDetails';
 
@@ -23,6 +24,9 @@ export default function NowPlayingPanel() {
   const backgroundMode = useSettingsStore(state => state.backgroundMode);
   const customBackgroundImage = useSettingsStore(state => state.customBackgroundImage);
   const customBackgroundBlur = useSettingsStore(state => state.customBackgroundBlur);
+  const bgMode = backgroundMode || (dynamicBackground === false ? 'off' : 'dynamic');
+  const hasCustomBg = bgMode === 'custom' && Boolean(safeBackgroundImageUrl(customBackgroundImage));
+  const customBgSrc = useResolvedBackgroundUrl(hasCustomBg ? customBackgroundImage : null);
   const t = getDictionary(language);
   const vi = language === 'vi';
   const [view, setView] = useState('lyrics');
@@ -124,9 +128,9 @@ export default function NowPlayingPanel() {
   ];
   const close = () => setNowPlayingOpen(false);
 
-  const bgMode = backgroundMode || (dynamicBackground === false ? 'off' : 'dynamic');
-  const customBgSrc = bgMode === 'custom' ? safeBackgroundImageUrl(customBackgroundImage) : null;
-  const customBlur = Math.max(12, Math.min(80, Number(customBackgroundBlur) || 18));
+  const customBlur = Number.isFinite(Number(customBackgroundBlur))
+    ? Math.min(80, Math.max(0, Number(customBackgroundBlur)))
+    : 18;
 
   return (
     <dialog ref={dialog} className="focus-player" aria-label={vi ? 'Trình phát nhạc' : 'Music player'}
@@ -134,19 +138,22 @@ export default function NowPlayingPanel() {
       onCancel={event => { event.preventDefault(); close(); }}>
       {bgMode !== 'off' && dynamicBackground !== false && (
         <div className="focus-player-background" aria-hidden="true">
-          {customBgSrc ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={customBgSrc}
-              alt=""
-              decoding="async"
-              draggable={false}
-              className="dynamic-bg-custom-img"
-              style={{
-                filter: `blur(${customBlur}px) saturate(1.12)`,
-                transform: `scale(${(1 + customBlur * 0.0028).toFixed(3)})`,
-              }}
-            />
+          {hasCustomBg ? (
+            customBgSrc && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={customBgSrc}
+                alt=""
+                decoding="async"
+                draggable={false}
+                className="dynamic-bg-custom-img"
+                style={
+                  customBlur > 0
+                    ? { filter: `blur(${customBlur}px) saturate(1.08)`, transform: `scale(${(1 + customBlur * 0.0028).toFixed(3)})` }
+                    : { filter: 'none', transform: 'none' }
+                }
+              />
+            )
           ) : (
             <>
               {bgLayers.previous && <Image key={`prev-${bgLayers.previous}`} src={bgLayers.previous} alt="" fill sizes="640px" className="focus-background-image focus-background-image--previous" />}
