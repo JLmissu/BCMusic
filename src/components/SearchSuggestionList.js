@@ -16,7 +16,7 @@ export default function SearchSuggestionList({ menu, listId, copy }) {
   }, [menu.activeIndex, menu.show]);
   if (!menu.show) return null;
   return (
-    <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-strong)] shadow-xl backdrop-blur-xl">
+    <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--modal-bg)] shadow-xl backdrop-blur-xl">
       <p id={`${listId}-label`} className="px-4 pb-2 pt-3 text-xs font-semibold text-[var(--muted-text)]">{copy.suggestions}</p>
       <ul ref={listRef} id={listId} role="listbox" aria-labelledby={`${listId}-label`} className="max-h-80 overflow-y-auto pb-2">
         {menu.items.map((term, index) => (

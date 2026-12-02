@@ -24,15 +24,16 @@ test('HomeHeader no longer renders MusicScene hero on home page', async () => {
   assert.equal(source.includes('MusicScene'), false, 'MusicScene 3D block should be removed from HomeHeader');
 });
 
-test('DynamicBackground hides when disabled or idle and renders ambient cover when active', async () => {
+test('DynamicBackground hides when disabled or idle and renders ambient cover from active track or ambient fallback', async () => {
   const harness = createHookHarness();
   let settings = { dynamicBackground: false };
   let song = { id: '1', thumbnail: 'https://i.ytimg.com/vi/1/hqdefault.jpg' };
+  let ambient = null;
 
   const { default: DynamicBackground } = await loadModule('src/components/DynamicBackground.js', {
     react: harness.react,
     '@/lib/store': {
-      useMusicStore: selector => selector({ currentSong: song }),
+      useMusicStore: selector => selector({ currentSong: song, ambientThumbnail: ambient }),
       useSettingsStore: selector => selector(settings),
     },
   }, {
@@ -44,7 +45,12 @@ test('DynamicBackground hides when disabled or idle and renders ambient cover wh
   assert.equal(harness.render(DynamicBackground), null, 'disabled setting hides DynamicBackground');
   settings = { dynamicBackground: true };
   song = null;
-  assert.equal(harness.render(DynamicBackground), null, 'idle player renders neutral Graphite background only');
+  ambient = null;
+  assert.equal(harness.render(DynamicBackground), null, 'completely idle state renders base Graphite background');
+
+  ambient = 'https://i.ytimg.com/vi/ambient/mqdefault.jpg';
+  const ambientTree = harness.render(DynamicBackground);
+  assert.ok(findAll(ambientTree, node => node.type === 'img').length >= 1, 'ambient fallback renders ambient cover before playback');
 
   song = { id: '2', thumbnail: 'https://i.ytimg.com/vi/2/hqdefault.jpg' };
   const tree = harness.render(DynamicBackground);
@@ -53,10 +59,11 @@ test('DynamicBackground hides when disabled or idle and renders ambient cover wh
   harness.unmount();
 });
 
-test('ListenAgainSection displays history, favorites, and playlists above ranking with tabs and recent playlist order', async () => {
+test('ListenAgainSection displays history, favorites, and playlists as discovery cards above categories with tabs and recent order', async () => {
   const harness = createHookHarness();
   const played = [];
   const recordedPlaylists = [];
+  const ambientCalls = [];
   const favorites = [{ id: 'fav-1', title: 'Liked Song', artist: 'Artist F', thumbnail: 'https://i.ytimg.com/vi/fav1/mqdefault.jpg' }];
   const playlists = [
     { id: 'pl-older', name: 'Older Mix', songs: [{ id: 's1', title: 'S1', thumbnail: 'https://i.ytimg.com/vi/s1/hqdefault.jpg' }] },
@@ -65,16 +72,19 @@ test('ListenAgainSection displays history, favorites, and playlists above rankin
   const history = [{ id: 'hist-1', title: 'History Track', artist: 'Artist H', thumbnail: 'https://i.ytimg.com/vi/hist1/hqdefault.jpg' }];
 
   const MockImage = props => createElement('img', props);
+  const MockSongCarousel = ({ title, headerExtra, children }) => createElement('div', null, title, headerExtra, children);
   const { default: ListenAgainSection } = await loadModule('src/components/ListenAgainSection.js', {
     react: harness.react,
     'next/image': { default: MockImage },
     'next/link': { default: ({ children, ...props }) => createElement('a', props, children) },
+    '@/components/SongCarousel': { default: MockSongCarousel },
     '@/lib/store': {
       useMusicStore: selector => selector({
         favorites,
         currentSong: null,
         startPlayback: (song, list) => played.push({ song, list }),
         setViewingSong() {},
+        setAmbientThumbnail: url => ambientCalls.push(url),
       }),
       useSettingsStore: selector => selector({
         language: 'vi',
@@ -94,12 +104,20 @@ test('ListenAgainSection displays history, favorites, and playlists above rankin
   harness.flushEffects();
   await settle();
   let tree = harness.render(ListenAgainSection);
+  harness.flushEffects();
+
+  const carousel = find(tree, node => node.type === MockSongCarousel);
+  assert.ok(carousel, 'ListenAgainSection must use SongCarousel');
+  assert.equal(carousel.props.title, 'Nghe lại');
 
   const text = textContent(tree);
-  assert.ok(text.includes('Nghe lại'));
   assert.ok(text.includes('History Track'));
   assert.ok(text.includes('Liked Song'));
   assert.ok(text.includes('Recent Mix'));
+
+  const cards = findAll(tree, node => node.type === 'article' && String(node.props.className || '').includes('discovery-card'));
+  assert.ok(cards.length >= 3, 'ListenAgain items should render as Top Thịnh Hành style discovery cards');
+  assert.ok(ambientCalls.length >= 1, 'ListenAgain should seed ambient background from recent cover');
 
   // Recent playlist must appear before older playlist.
   assert.ok(text.indexOf('Recent Mix') < text.indexOf('Older Mix'));
@@ -110,7 +128,7 @@ test('ListenAgainSection displays history, favorites, and playlists above rankin
   assert.ok(hqImages.every(img => String(img.props.className || '').includes('yt-thumb-fill')));
 
   // Switch to Playlist tab and trigger playback on Recent Mix.
-  const playlistTab = find(tree, node => node.type === 'button' && textContent(node) === 'Playlist');
+  const playlistTab = find(carousel.props.headerExtra, node => node.type === 'button' && textContent(node) === 'Playlist');
   assert.ok(playlistTab);
   playlistTab.props.onClick();
   tree = harness.render(ListenAgainSection);
@@ -177,11 +195,13 @@ test('NowPlayingPanel unifies Shuffle/Previous/Play/Next/Repeat controls with Pl
   harness.unmount();
 });
 
-test('CSS and home page satisfy monochrome Graphite theme and ListenAgain placement without AI purple gradients', async () => {
-  const [globalsCss, discoveryCss, pageJs, topbarJs, playerJs, songModalJs] = await Promise.all([
+test('CSS and home page satisfy monochrome Graphite theme, Dynamic Background visibility, and ListenAgain above category pills', async () => {
+  const [globalsCss, discoveryCss, nowPlayingCss, pageJs, homeHeaderJs, topbarJs, playerJs, songModalJs] = await Promise.all([
     readFile('src/app/globals.css', 'utf8'),
     readFile('src/components/discovery.css', 'utf8'),
+    readFile('src/components/now-playing.css', 'utf8'),
     readFile('src/app/page.js', 'utf8'),
+    readFile('src/components/HomeHeader.js', 'utf8'),
     readFile('src/components/Topbar.js', 'utf8'),
     readFile('src/components/Player.js', 'utf8'),
     readFile('src/components/SongModal.js', 'utf8'),
@@ -192,9 +212,16 @@ test('CSS and home page satisfy monochrome Graphite theme and ListenAgain placem
   assert.equal(discoveryCss.includes('#ec4899'), false, 'discovery.css must remove AI pink accent');
   assert.ok(globalsCss.includes('.yt-thumb-fill'), 'globals.css must define .yt-thumb-fill for YouTube full-bleed thumbnails');
   assert.ok(globalsCss.includes('--player-bg: #09090b;'), 'globals.css dark player bar must be opaque to avoid bleed-through');
+  assert.equal(globalsCss.includes('rgba(15, 15, 16, 0.84)'), false, 'Dynamic Background scrim must not crush cover color to black');
+  assert.ok(nowPlayingCss.includes('filter: blur(1.2px)'), 'inactive synced lyrics should soften with depth blur');
+  assert.ok(nowPlayingCss.includes('.focus-lyric-line--active { color: #ffffff; filter: blur(0); }'), 'active synced lyric line must stay crisp');
   assert.equal(topbarJs.includes('type="search"'), false, 'Topbar search input must avoid native Chromium duplicate clear button');
   assert.equal(playerJs.includes('player-title-marquee'), false, 'Player bar must use clean single-line truncation instead of duplicate marquee copies');
   assert.ok(songModalJs.includes('whitespace-nowrap'), 'SongModal primary play CTA must stay single-line');
+
+  const childrenPos = homeHeaderJs.indexOf('{!currentSearch && children}');
+  const scrollerPos = homeHeaderJs.indexOf('<CategoryScroller');
+  assert.ok(childrenPos > 0 && scrollerPos > childrenPos, 'HomeHeader must place ListenAgain children above CategoryScroller');
 
   const listenPos = pageJs.indexOf('ListenAgainSection');
   const rankPos = pageJs.indexOf('LoadedRanking');

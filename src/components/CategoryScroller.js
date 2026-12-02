@@ -81,23 +81,20 @@ export default function CategoryScroller({ categories, currentQuery }) {
   return (
     <div className="category-scroller-wrapper relative w-full min-w-0">
       {canScrollLeft && (
-        <>
-          <div className="category-scroller-fade-left" />
-          <button
-            type="button"
-            aria-label="Scroll left"
-            onClick={() => scrollBy(-1)}
-            className="category-scroller-arrow category-scroller-arrow-left"
-          >
-            <ChevronLeft size={18} />
-          </button>
-        </>
+        <button
+          type="button"
+          aria-label="Scroll left"
+          onClick={() => scrollBy(-1)}
+          className="category-scroller-arrow category-scroller-arrow-left"
+        >
+          <ChevronLeft size={18} />
+        </button>
       )}
 
       <nav
         ref={scrollRef}
         onMouseDown={handleMouseDown}
-        className="category-scroller-nav scrollbar-hide flex w-full gap-3 overflow-x-auto pb-4"
+        className="category-scroller-nav scrollbar-hide flex w-full gap-3 overflow-x-auto pb-1"
       >
         {categories.map((category) => {
           const isActive = currentQuery === category.query;
@@ -122,17 +119,14 @@ export default function CategoryScroller({ categories, currentQuery }) {
       </nav>
 
       {canScrollRight && (
-        <>
-          <div className="category-scroller-fade-right" />
-          <button
-            type="button"
-            aria-label="Scroll right"
-            onClick={() => scrollBy(1)}
-            className="category-scroller-arrow category-scroller-arrow-right"
-          >
-            <ChevronRight size={18} />
-          </button>
-        </>
+        <button
+          type="button"
+          aria-label="Scroll right"
+          onClick={() => scrollBy(1)}
+          className="category-scroller-arrow category-scroller-arrow-right"
+        >
+          <ChevronRight size={18} />
+        </button>
       )}
     </div>
   );

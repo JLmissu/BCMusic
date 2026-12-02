@@ -13,6 +13,12 @@ export default function RankingSection({ songs, genreKey, isLoading = false, una
   const storeLanguage = useSettingsStore(state => state.language);
   const language = mounted ? storeLanguage : 'vi';
   useEffect(() => { setMounted(true); }, []);
+  const firstThumb = songs?.[0]?.thumbnail;
+  useEffect(() => {
+    if (firstThumb && typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('bcmusic:ambient', { detail: { thumbnail: firstThumb } }));
+    }
+  }, [firstThumb]);
 
   const t = getDictionary(language);
   const genre = genreKey ? t.home.categories[genreKey] : '';

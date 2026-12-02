@@ -3,6 +3,7 @@
 import { History, ListMusic, Music2, Play } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
+import SongCarousel from '@/components/SongCarousel';
 import { artworkImageClass } from '@/lib/artwork';
 import { getDictionary } from '@/lib/i18n';
 import { decodeSongTitle } from '@/lib/song-title';
@@ -22,6 +23,8 @@ export default function ListenAgainSection() {
   const favorites = useMusicStore((state) => state.favorites) || [];
   const currentId = useMusicStore((state) => state.currentSong?.id);
   const startPlayback = useMusicStore((state) => state.startPlayback);
+  const setViewingSong = useMusicStore((state) => state.setViewingSong);
+  const setAmbientThumbnail = useMusicStore((state) => state.setAmbientThumbnail);
   const language = useSettingsStore((state) => state.language);
   const recentPlaylistIds = useSettingsStore((state) => state.recentPlaylistIds) || [];
   const recordRecentPlaylist = useSettingsStore((state) => state.recordRecentPlaylist);
@@ -51,48 +54,89 @@ export default function ListenAgainSection() {
   }, []);
 
   const orderedPlaylists = orderPlaylistsByRecent(playlists, recentPlaylistIds).filter((pl) => pl?.songs?.length > 0);
+  const firstPlaylistCover = orderedPlaylists[0]?.songs?.at(-1)?.thumbnail || orderedPlaylists[0]?.songs?.[0]?.thumbnail || null;
+  const firstThumb = history[0]?.thumbnail || favorites[0]?.thumbnail || firstPlaylistCover || null;
+
+  useEffect(() => {
+    if (firstThumb) setAmbientThumbnail?.(firstThumb);
+  }, [firstThumb, setAmbientThumbnail]);
+
   if (!history.length && !favorites.length && !orderedPlaylists.length) return null;
 
   const t = getDictionary(language);
+  const vi = language === 'vi';
   const copy = t.listenAgain || {
-    title: language === 'vi' ? 'Nghe lại' : 'Listen again',
-    subtitle: language === 'vi' ? 'Bài vừa nghe, bài đã thích và playlist của bạn' : 'Recently played tracks, favorites, and playlists',
+    title: vi ? 'Nghe lại' : 'Listen again',
+    subtitle: vi ? 'Bài vừa nghe, bài đã thích và playlist của bạn' : 'Recently played tracks, favorites, and playlists',
     tabs: { all: 'Tất cả', history: 'Đã nghe', favorites: 'Đã tim', playlists: 'Playlist' },
     playlistLabel: 'Playlist',
-    favoriteLabel: language === 'vi' ? 'Đã thích' : 'Liked',
-    historyLabel: language === 'vi' ? 'Vừa nghe' : 'Recent',
+    favoriteLabel: vi ? 'Đã thích' : 'Liked',
+    historyLabel: vi ? 'Vừa nghe' : 'Recent',
   };
-
-  const historyItems = history.map((song) => ({ kind: 'history', key: `h:${song.id}`, song, list: history }));
-  const favoriteItems = favorites.map((song) => ({ kind: 'favorite', key: `f:${song.id}`, song, list: favorites }));
-  const playlistItems = orderedPlaylists.map((playlist) => ({ kind: 'playlist', key: `p:${playlist.id}`, playlist }));
-
-  let items = [];
-  if (tab === 'history') {
-    items = historyItems;
-  } else if (tab === 'favorites') {
-    items = favoriteItems;
-  } else if (tab === 'playlists') {
-    items = playlistItems;
-  } else {
-    const seenSongIds = new Set();
-    const combined = [...playlistItems, ...historyItems, ...favoriteItems];
-    for (const entry of combined) {
-      if (entry.kind === 'playlist') {
-        items.push(entry);
-      } else if (entry.song?.id && !seenSongIds.has(entry.song.id)) {
-        seenSongIds.add(entry.song.id);
-        items.push(entry);
-      }
-    }
-  }
-  items = items.slice(0, 16);
 
   const playPlaylist = (playlist) => {
     if (!playlist?.songs?.length) return;
     recordRecentPlaylist?.(playlist.id);
     startPlayback(playlist.songs[0], playlist.songs);
   };
+
+  const playlistEntries = orderedPlaylists.map((playlist) => ({
+    key: `p:${playlist.id}`,
+    kind: 'playlist',
+    cover: playlist.songs.at(-1)?.thumbnail || playlist.songs[0]?.thumbnail || '',
+    title: playlist.name,
+    subtitle: `${copy.playlistLabel} · ${playlist.songs.length} ${t.playlist.songCount}`,
+    badge: copy.playlistLabel,
+    mainLabel: `${copy.playlistLabel}: ${playlist.name}`,
+    playLabel: `${vi ? 'Phát' : 'Play'}: ${playlist.name}`,
+    active: false,
+    onMain: () => playPlaylist(playlist),
+    onDouble: undefined,
+    onPlay: () => playPlaylist(playlist),
+  }));
+
+  const songEntry = (song, list, kind, badge) => {
+    const title = decodeSongTitle(song.title);
+    const artist = decodeSongTitle(song.artist) || t.common.unknownArtist;
+    return {
+      key: `${kind === 'favorite' ? 'f' : 'h'}:${song.id}`,
+      kind,
+      songId: song.id,
+      cover: song.thumbnail || '',
+      title,
+      subtitle: artist,
+      badge,
+      mainLabel: `${badge}: ${title}`,
+      playLabel: `${vi ? 'Phát' : 'Play'}: ${title}`,
+      active: currentId === song.id,
+      onMain: () => (setViewingSong ? setViewingSong(song, list) : startPlayback(song, list)),
+      onDouble: () => startPlayback(song, list),
+      onPlay: () => startPlayback(song, list),
+    };
+  };
+
+  const historyEntries = history.map((song) => songEntry(song, history, 'history', copy.historyLabel));
+  const favoriteEntries = favorites.map((song) => songEntry(song, favorites, 'favorite', copy.favoriteLabel));
+
+  let cards = [];
+  if (tab === 'history') {
+    cards = historyEntries;
+  } else if (tab === 'favorites') {
+    cards = favoriteEntries;
+  } else if (tab === 'playlists') {
+    cards = playlistEntries;
+  } else {
+    const seen = new Set();
+    for (const entry of [...playlistEntries, ...historyEntries, ...favoriteEntries]) {
+      if (entry.kind === 'playlist') {
+        cards.push(entry);
+      } else if (entry.songId && !seen.has(entry.songId)) {
+        seen.add(entry.songId);
+        cards.push(entry);
+      }
+    }
+  }
+  cards = cards.slice(0, 16);
 
   const tabs = [
     ['all', copy.tabs.all],
@@ -101,114 +145,84 @@ export default function ListenAgainSection() {
     ['playlists', copy.tabs.playlists],
   ];
 
+  const tabsBar = (
+    <div className="listen-again-tabs" role="tablist" aria-label={copy.title}>
+      {tabs.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={tab === id}
+          onClick={() => setTab(id)}
+          className={`listen-again-tab${tab === id ? ' is-active' : ''}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <section className="listen-again-box mx-auto mb-8 px-4 sm:px-8" style={{ maxWidth: '80rem' }} aria-label={copy.title}>
-      <div className="listen-again-surface">
-        <div className="listen-again-header">
-          <div className="listen-again-heading">
-            <span className="listen-again-icon" aria-hidden="true">
-              <History size={20} strokeWidth={1.75} />
-            </span>
-            <div>
-              <h2>{copy.title}</h2>
-              <p>{copy.subtitle}</p>
-            </div>
-          </div>
-
-          <div className="listen-again-tabs" role="tablist" aria-label={copy.title}>
-            {tabs.map(([id, label]) => (
+    <section
+      className="discovery-ranking mx-auto mb-6 px-4 sm:px-8 max-w-[80rem]"
+      style={{ maxWidth: '80rem' }}
+      aria-label={copy.title}
+    >
+      <SongCarousel
+        title={copy.title}
+        subtitle={copy.subtitle}
+        icon={<History size={20} strokeWidth={1.75} />}
+        language={language}
+        animationKey={`${tab}:${cards.map((c) => c.key).join('|')}`}
+        headerExtra={tabsBar}
+      >
+        {cards.length ? (
+          cards.map((card) => (
+            <article key={card.key} className={`discovery-card${card.active ? ' is-current' : ''}`}>
               <button
-                key={id}
                 type="button"
-                role="tab"
-                aria-selected={tab === id}
-                onClick={() => setTab(id)}
-                className={`listen-again-tab${tab === id ? ' is-active' : ''}`}
+                className="discovery-card-main"
+                aria-label={card.mainLabel}
+                onClick={card.onMain}
+                onDoubleClick={card.onDouble}
               >
-                {label}
+                <span className="discovery-artwork">
+                  {card.cover ? (
+                    <Image
+                      src={card.cover}
+                      alt=""
+                      fill
+                      sizes="(max-width: 640px) 152px, 192px"
+                      draggable={false}
+                      className={artworkImageClass(card.cover, 'discovery-artwork-image')}
+                    />
+                  ) : card.kind === 'playlist' ? (
+                    <ListMusic size={40} aria-hidden="true" />
+                  ) : (
+                    <Music2 size={40} aria-hidden="true" />
+                  )}
+                  <span className="discovery-rank discovery-badge-label">{card.badge}</span>
+                  {card.active && <span className="discovery-current-label">{vi ? 'Đã chọn' : 'Selected'}</span>}
+                </span>
+                <span className="discovery-card-title">{card.title}</span>
+                <span className="discovery-card-artist">{card.subtitle}</span>
               </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="listen-again-grid">
-          {items.map((item) => {
-            if (item.kind === 'playlist') {
-              const { playlist } = item;
-              const cover = playlist.songs.at(-1)?.thumbnail || playlist.songs[0]?.thumbnail || '';
-              return (
-                <article key={item.key} className="listen-again-card">
-                  <button
-                    type="button"
-                    aria-label={`${copy.playlistLabel}: ${playlist.name}`}
-                    onClick={() => playPlaylist(playlist)}
-                    className="listen-again-card-btn"
-                  >
-                    <span className="listen-again-thumb">
-                      {cover ? (
-                        <Image
-                          src={cover}
-                          alt=""
-                          fill
-                          sizes="64px"
-                          className={artworkImageClass(cover, 'listen-again-thumb-img object-cover')}
-                        />
-                      ) : (
-                        <ListMusic size={22} aria-hidden="true" />
-                      )}
-                      <span className="listen-again-play-overlay" aria-hidden="true">
-                        <Play size={16} fill="currentColor" />
-                      </span>
-                    </span>
-                    <span className="listen-again-meta">
-                      <span className="listen-again-title">{playlist.name}</span>
-                      <span className="listen-again-sub">
-                        {copy.playlistLabel} · {playlist.songs.length} {t.playlist.songCount}
-                      </span>
-                    </span>
-                  </button>
-                </article>
-              );
-            }
-
-            const { song, list, kind } = item;
-            const title = decodeSongTitle(song.title);
-            const artist = decodeSongTitle(song.artist) || t.common.unknownArtist;
-            const active = currentId === song.id;
-            return (
-              <article key={item.key} className={`listen-again-card${active ? ' is-current' : ''}`}>
-                <button
-                  type="button"
-                  aria-label={`${kind === 'favorite' ? copy.favoriteLabel : copy.historyLabel}: ${title}`}
-                  onClick={() => startPlayback(song, list)}
-                  className="listen-again-card-btn"
-                >
-                  <span className="listen-again-thumb">
-                    {song.thumbnail ? (
-                      <Image
-                        src={song.thumbnail}
-                        alt=""
-                        fill
-                        sizes="64px"
-                        className={artworkImageClass(song.thumbnail, 'listen-again-thumb-img object-cover')}
-                      />
-                    ) : (
-                      <Music2 size={22} aria-hidden="true" />
-                    )}
-                    <span className="listen-again-play-overlay" aria-hidden="true">
-                      <Play size={16} fill="currentColor" />
-                    </span>
-                  </span>
-                  <span className="listen-again-meta">
-                    <span className="listen-again-title">{title}</span>
-                    <span className="listen-again-sub">{artist}</span>
-                  </span>
-                </button>
-              </article>
-            );
-          })}
-        </div>
-      </div>
+              <button
+                type="button"
+                className="discovery-card-play"
+                aria-label={card.playLabel}
+                onClick={card.onPlay}
+              >
+                <Play size={19} fill="currentColor" aria-hidden="true" />
+              </button>
+            </article>
+          ))
+        ) : (
+          <p className="discovery-empty">
+            {vi ? 'Chưa có mục nào trong mục lọc này.' : 'Nothing here yet.'}
+          </p>
+        )}
+      </SongCarousel>
     </section>
   );
 }

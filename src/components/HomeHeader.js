@@ -15,7 +15,7 @@ function getGreeting(language, hour = 9) {
   return 'Good Evening';
 }
 
-export default function HomeHeader({ categories, currentQuery, currentSearch }) {
+export default function HomeHeader({ categories, currentQuery, currentSearch, children = null }) {
   const [clientHour, setClientHour] = useState(null);
   const storeLanguage = useSettingsStore((state) => state.language);
   const greeting = clientHour === null ? getGreeting('vi', 9) : getGreeting(storeLanguage, clientHour);
@@ -28,14 +28,16 @@ export default function HomeHeader({ categories, currentQuery, currentSearch }) 
   return (
     <header className="home-header">
       {!currentSearch && (
-        <div className="mx-auto mb-3 px-4 sm:px-8" style={{ maxWidth: '80rem' }}>
+        <div className="mx-auto mb-4 px-4 sm:px-8" style={{ maxWidth: '80rem' }}>
           <p data-motion-intro className="home-header-greeting">{greeting}</p>
         </div>
       )}
 
+      {!currentSearch && children}
+
       {/* Category Pills */}
       {!currentSearch && (
-        <div id="music-discovery" data-motion-intro className="home-header-categories">
+        <div id="music-discovery" data-motion-intro className="home-header-categories mx-auto mb-6 px-4 sm:px-8" style={{ maxWidth: '80rem' }}>
           <CategoryScroller categories={categories} currentQuery={currentQuery} />
         </div>
       )}

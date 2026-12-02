@@ -4,11 +4,14 @@ import { useEffect, useState } from 'react';
 import { useMusicStore, useSettingsStore } from '@/lib/store';
 
 export default function DynamicBackground() {
-  const thumbnail = useMusicStore((state) => state.currentSong?.thumbnail || null);
+  const currentThumb = useMusicStore((state) => state.currentSong?.thumbnail || null);
+  const ambientThumb = useMusicStore((state) => state.ambientThumbnail || null);
   const songId = useMusicStore((state) => state.currentSong?.id || null);
   const dynamicBackground = useSettingsStore((state) => state.dynamicBackground);
   const [playing, setPlaying] = useState(false);
+  const [eventThumb, setEventThumb] = useState(null);
   const [hidden, setHidden] = useState(() => (typeof document !== 'undefined' ? Boolean(document.hidden) : false));
+  const thumbnail = currentThumb || ambientThumb || eventThumb || null;
   const [layers, setLayers] = useState(() => ({ active: thumbnail, previous: null }));
 
   if (thumbnail !== layers.active) {
@@ -21,14 +24,20 @@ export default function DynamicBackground() {
       if (!detail || (songId && detail.songId && detail.songId !== songId)) return;
       setPlaying(Boolean(detail.isPlaying));
     };
+    const onAmbient = (event) => {
+      const url = event?.detail?.thumbnail;
+      if (url) setEventThumb(url);
+    };
     const onVisibility = () => setHidden(Boolean(document.hidden));
     window?.addEventListener?.('bcmusic:playstate', onPlayState);
+    window?.addEventListener?.('bcmusic:ambient', onAmbient);
     document?.addEventListener?.('visibilitychange', onVisibility);
     if (window?.dispatchEvent && typeof CustomEvent === 'function') {
       window.dispatchEvent(new CustomEvent('bcmusic:requestplaystate'));
     }
     return () => {
       window?.removeEventListener?.('bcmusic:playstate', onPlayState);
+      window?.removeEventListener?.('bcmusic:ambient', onAmbient);
       document?.removeEventListener?.('visibilitychange', onVisibility);
     };
   }, [songId]);

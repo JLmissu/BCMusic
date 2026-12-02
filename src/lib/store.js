@@ -5,6 +5,8 @@ export const useMusicStore = create((set, get) => ({
   currentSong: null,
   playlist: [],
   favorites: [],
+  ambientThumbnail: null,
+  setAmbientThumbnail: (url) => set({ ambientThumbnail: url || null }),
   setCurrentSong: (song) => set({ currentSong: song }),
   startPlayback: (song, list) => set({ currentSong: song, playlist: list?.length ? list : [song] }),
   setPlaylist: (list) => set({ playlist: list }),

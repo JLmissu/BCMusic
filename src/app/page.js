@@ -91,16 +91,15 @@ export default async function Home({ searchParams }) {
         categories={categories}
         currentQuery={currentQuery}
         currentSearch={currentSearch}
-      />
+      >
+        {!isSearchMode && !currentToken && <ListenAgainSection />}
+      </HomeHeader>
 
-      {/* Listen Again + Ranking — only when not searching and on first page */}
+      {/* Ranking — only when not searching and on first page */}
       {!isSearchMode && !currentToken && (
-        <>
-          <ListenAgainSection />
-          <Suspense key={`ranking:${currentQuery}`} fallback={<RankingSection songs={[]} genreKey={genreKey} isLoading />}>
-            <LoadedRanking result={rankingResult} genreKey={genreKey} />
-          </Suspense>
-        </>
+        <Suspense key={`ranking:${currentQuery}`} fallback={<RankingSection songs={[]} genreKey={genreKey} isLoading />}>
+          <LoadedRanking result={rankingResult} genreKey={genreKey} />
+        </Suspense>
       )}
 
       <section className="mx-auto px-4 sm:px-8" style={{ maxWidth: '80rem' }}>
