@@ -116,9 +116,9 @@ Future<void> pickLocalPlaylist(
         for (final playlist in playlists)
           ListTile(
             enabled: !playlist.trackIds.contains(track.id),
-            leading: const Icon(
+            leading: Icon(
               Icons.queue_music_rounded,
-              color: Color(0xffc2abf3),
+              color: context.palette.action,
             ),
             title: Text(playlist.name),
             subtitle: playlist.trackIds.contains(track.id)
@@ -160,12 +160,12 @@ Future<void> pickWebPlaylist(
             ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, ''),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Text(
                 '+ Tạo playlist mới',
                 style: TextStyle(
-                  color: Color(0xffc2abf3),
+                  color: context.palette.action,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -292,11 +292,11 @@ Future<void> promptAddToPlaylist(
                 height: 42,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  color: const Color(0x1abda1e4),
+                  color: context.palette.selection,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.download_for_offline_rounded,
-                  color: Color(0xffc2abf3),
+                  color: context.palette.action,
                 ),
               ),
               title: const Text(
@@ -318,11 +318,11 @@ Future<void> promptAddToPlaylist(
                 height: 42,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  color: const Color(0x1abda1e4),
+                  color: context.palette.selection,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.playlist_add_rounded,
-                  color: Color(0xffc2abf3),
+                  color: context.palette.action,
                 ),
               ),
               title: const Text(
@@ -388,7 +388,7 @@ Future<void> _handleDownloadAndAddToPlaylist(
                 : () => Navigator.pop(context, playlist.id),
           ),
         ListTile(
-          leading: const Icon(Icons.add_rounded, color: Color(0xffc2abf3)),
+          leading: Icon(Icons.add_rounded, color: context.palette.action),
           title: const Text('Tạo playlist mới'),
           onTap: () => Navigator.pop(context, '__new__'),
         ),
@@ -687,7 +687,7 @@ class _AccountPlaylistDetailState extends State<AccountPlaylistDetail> {
                       fontSize: 9,
                       letterSpacing: 1.8,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xff8f84a9),
+                      color: Color(0xffa1a1aa),
                     ),
                   ),
                 const SizedBox(height: 8),
@@ -923,7 +923,7 @@ class AccountPlaylistTile extends StatelessWidget {
             : isYouTube
             ? Icons.play_circle_outline_rounded
             : Icons.queue_music_rounded,
-        color: isYouTube ? const Color(0xffff6b8b) : const Color(0xffc2abf3),
+        color: isYouTube ? const Color(0xffff6b8b) : context.palette.action,
       ),
       title: Text(playlist.name),
       subtitle: Text(
@@ -1089,7 +1089,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                 style: TextStyle(
                   fontSize: 9.5,
                   letterSpacing: 1.8,
-                  color: Color(0xff8f84a9),
+                  color: Color(0xffa1a1aa),
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1594,7 +1594,7 @@ class PlaylistDetail extends StatelessWidget {
                         fontSize: 9,
                         letterSpacing: 1.8,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xff8f84a9),
+                        color: Color(0xffa1a1aa),
                       ),
                     ),
                     const SizedBox(height: 8),

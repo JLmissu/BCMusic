@@ -30,7 +30,7 @@ export async function GET(request) {
     const pages = [];
     let failed = 0;
     for (const artist of artists) {
-      const page = await getYouTubeSongs(`${artist} songs`, '', 'viewCount', 10);
+      const page = await getYouTubeSongs(`${artist} songs`, '', 'viewCount', 10, 'all', { cacheScope: 'feed' });
       if (page.unavailable) {
         failed += 1;
         continue;

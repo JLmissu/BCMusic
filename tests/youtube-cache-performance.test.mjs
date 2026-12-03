@@ -96,17 +96,20 @@ test('YouTube search and statistics have explicit request deadlines', async () =
   assert.ok(f.requests.filter(r => r.url.hostname === 'www.googleapis.com').every(r => r.options.signal instanceof AbortSignal));
 });
 
-test('the cache schema preserves optional duration and Shorts filtering metadata', async () => {
-  const { default: SongCache } = await loadModule('src/models/SongCache.js');
+test('the cache schema preserves optional duration, Shorts filtering metadata, and 7-day stale TTL', async () => {
+  const { default: SongCache, SONG_CACHE_STALE_TTL_SECONDS } = await loadModule('src/models/SongCache.js');
   const document = new SongCache({ cacheKey: 'test', query: 'test', order: 'relevance', songs: [song], shortsFiltered: true, shortsFilterVersion: 3 }).toObject();
   assert.equal(document.songs[0].durationSeconds, 120);
   assert.equal(document.shortsFiltered, true);
   assert.equal(document.shortsFilterVersion, 3);
+  assert.equal(SONG_CACHE_STALE_TTL_SECONDS, 7 * 24 * 60 * 60);
+  const ttlIndex = SongCache.schema.indexes().find(([fields]) => fields.cachedAt === 1);
+  assert.equal(ttlIndex?.[1]?.expireAfterSeconds, 604800);
 });
 
 test('a YouTube timeout or failure falls back to stale cache without overwriting it', async () => {
   const staleCached = {
-    cachedAt: new Date(Date.now() - 3 * 3600 * 1000), // 3 hours ago (expired)
+    cachedAt: new Date(Date.now() - 8 * 3600 * 1000), // 8 hours ago (past 6h search TTL)
     shortsFiltered: true,
     shortsFilterVersion: 3,
     songs: [song],
@@ -118,6 +121,74 @@ test('a YouTube timeout or failure falls back to stale cache without overwriting
   assert.equal(result.items[0].id, song.id);
   assert.equal(result.stale, true);
   assert.equal(f.writes.length, 0, 'stale cache should not be overwritten on provider failure');
+});
+
+test('tiered cache TTL serves 4h searches and 12h discovery feeds from cache without YouTube API calls', async () => {
+  const fourHourSearch = { cachedAt: new Date(Date.now() - 4 * 3600 * 1000), shortsFiltered: true, shortsFilterVersion: 3, songs: [song] };
+  const fSearch = await fixture({ cached: fourHourSearch, searchFails: true });
+  const searchRes = await fSearch.getYouTubeSongs('music');
+  assert.equal(searchRes.items[0].id, song.id);
+  assert.equal(searchRes.stale, undefined);
+  assert.equal(fSearch.requests.length, 0);
+
+  const twelveHourFeed = { cachedAt: new Date(Date.now() - 12 * 3600 * 1000), shortsFiltered: true, shortsFilterVersion: 3, songs: [song] };
+  const fFeed = await fixture({ cached: twelveHourFeed, searchFails: true });
+  const feedRes = await fFeed.getYouTubeSongs('rnb soul', '', 'viewCount', 5, 'all', { cacheScope: 'feed' });
+  assert.equal(feedRes.items[0].id, song.id);
+  assert.equal(feedRes.stale, undefined);
+  assert.equal(fFeed.requests.length, 0);
+
+  const twentyFiveHourFeed = { cachedAt: new Date(Date.now() - 25 * 3600 * 1000), shortsFiltered: true, shortsFilterVersion: 3, songs: [song] };
+  const fExpiredFeed = await fixture({ cached: twentyFiveHourFeed, searchFails: true });
+  const staleFeedRes = await fExpiredFeed.getYouTubeSongs('rnb soul', '', 'viewCount', 5, 'all', { cacheScope: 'feed' });
+  assert.equal(staleFeedRes.items[0].id, song.id);
+  assert.equal(staleFeedRes.stale, true);
+});
+
+test('equivalent queries differing only in case or spacing share one cache key and one in-flight YouTube search', async () => {
+  const f = await fixture();
+  const [a, b, c] = await Promise.all([
+    f.getYouTubeSongs('Hngle'),
+    f.getYouTubeSongs('  hngle  '),
+    f.getYouTubeSongs('HNGLE'),
+  ]);
+  assert.equal(a.items[0].id, song.id);
+  assert.equal(b.items[0].id, song.id);
+  assert.equal(c.items[0].id, song.id);
+  assert.equal(f.requests.filter(r => r.url.pathname.endsWith('/search')).length, 1);
+  assert.equal(f.writes[0][0].cacheKey, 'youtube-music-v3:hngle__relevance__5__first');
+});
+
+test('Tier 2 fallback skips extra 100-unit search when Tier 1 already returns 3 valid music songs', async () => {
+  const requests = [];
+  const { getYouTubeSongs } = await loadModule('src/lib/youtube.js', {
+    '@/lib/mongodb': { default: async () => {} },
+    '@/models/SongCache': { default: { findOne: () => ({ lean: async () => null }), findOneAndUpdate: async () => {} } },
+  }, {
+    process: { env: { YOUTUBE_API_KEY: 'test-key' } },
+    fetch: async (input) => {
+      const url = new URL(input);
+      requests.push(url);
+      if (url.pathname.endsWith('/search')) {
+        return Response.json({
+          items: [
+            { id: { videoId: 'MUSIC000001' }, snippet: { title: 'Song One Official Audio', channelTitle: 'Artist' } },
+            { id: { videoId: 'MUSIC000002' }, snippet: { title: 'Song Two Official MV', channelTitle: 'Artist' } },
+            { id: { videoId: 'MUSIC000003' }, snippet: { title: 'Song Three Lyrics', channelTitle: 'Artist' } },
+            { id: { videoId: 'TRAILER0001' }, snippet: { title: 'Official Trailer', channelTitle: 'Cinema' } },
+          ],
+        });
+      }
+      if (url.pathname.endsWith('/videos')) {
+        const ids = (url.searchParams.get('id') || '').split(',').filter(Boolean);
+        return Response.json({ items: ids.map(id => ({ id, statistics: { viewCount: '100' }, contentDetails: { duration: 'PT3M' } })) });
+      }
+      return new Response(null, { status: 303, headers: { location: `https://www.youtube.com/watch?v=${url.pathname.split('/').pop()}` } });
+    },
+  });
+  const result = await getYouTubeSongs('rnb soul', '', 'relevance', 5);
+  assert.equal(result.items.length, 3);
+  assert.equal(requests.filter(r => r.pathname.endsWith('/search')).length, 1, '3 valid Tier 1 songs should not burn an extra Tier 2 search call');
 });
 
 test('a YouTube timeout with no cache returns unavailable without caching an outage', async () => {

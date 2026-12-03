@@ -429,9 +429,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         for (final playlist in local)
                           ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: const Icon(
+                            leading: Icon(
                               Icons.download_done_rounded,
-                              color: Color(0xffc2abf3),
+                              color: context.palette.action,
                             ),
                             title: Text(playlist.name),
                             subtitle: Text('${playlist.trackIds.length} bài hát'),

@@ -111,9 +111,9 @@ class _SplashOverlayState extends State<SplashOverlay>
     final background = light
         ? const Color(0xfff6f7fb)
         : const Color(0xff0b0b10);
-    final titleColor = light ? palette.text : const Color(0xfff4f5fa);
-    final accentDotColor = light ? palette.action : const Color(0xffc2abf3);
-    final subtitleColor = light ? palette.muted : const Color(0xff9b91ad);
+    final titleColor = light ? palette.text : const Color(0xfffafafa);
+    final accentDotColor = light ? palette.action : Colors.white;
+    final subtitleColor = light ? palette.muted : const Color(0xffa1a1aa);
 
     final keyedChild = KeyedSubtree(key: _childKey, child: widget.child);
 
@@ -221,14 +221,14 @@ class _SplashOverlayState extends State<SplashOverlay>
                                                 gradient: RadialGradient(
                                                   colors: light
                                                       ? const [
-                                                          Color(0x286f4ca8),
-                                                          Color(0x108bc5d5),
-                                                          Color(0x00f6f7fb),
+                                                          Color(0x1f09090b),
+                                                          Color(0x0a09090b),
+                                                          Color(0x00fafafa),
                                                         ]
                                                       : const [
-                                                          Color(0x3dc2abf3),
-                                                          Color(0x188bc5d5),
-                                                          Color(0x000b0b10),
+                                                          Color(0x2effffff),
+                                                          Color(0x12ffffff),
+                                                          Color(0x0009090b),
                                                         ],
                                                   stops: const [0.0, 0.55, 1.0],
                                                 ),
@@ -254,10 +254,10 @@ class _SplashOverlayState extends State<SplashOverlay>
                                               height: _logoSize,
                                               decoration: BoxDecoration(
                                                 shape: BoxShape.circle,
-                                                color: const Color(0xff0b0b10),
+                                                color: const Color(0xff09090b),
                                                 border: Border.all(
                                                   color: light
-                                                      ? const Color(0x2a6f4ca8)
+                                                      ? const Color(0x2809090b)
                                                       : const Color(0x38ffffff),
                                                   width: 1,
                                                 ),
@@ -265,10 +265,10 @@ class _SplashOverlayState extends State<SplashOverlay>
                                                   BoxShadow(
                                                     color: light
                                                         ? const Color(
-                                                            0x1f6f4ca8,
+                                                            0x1a09090b,
                                                           )
                                                         : const Color(
-                                                            0x42c2abf3,
+                                                            0x33ffffff,
                                                           ),
                                                     blurRadius: 24,
                                                   ),
@@ -396,7 +396,7 @@ class _OrbitGlowPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0
       ..isAntiAlias = true
-      ..color = (light ? const Color(0xff6f4ca8) : const Color(0xffd6cafa))
+      ..color = (light ? const Color(0xff09090b) : Colors.white)
           .withValues(alpha: 0.12 * opacity);
     canvas.drawCircle(center, radius, trackPaint);
 
@@ -406,11 +406,11 @@ class _OrbitGlowPainter extends CustomPainter {
     const arcSweep = math.pi * 1.35;
 
     final primary = light
-        ? const Color(0xff6f4ca8)
-        : const Color(0xffd6cafa);
+        ? const Color(0xff09090b)
+        : Colors.white;
     final secondary = light
-        ? const Color(0xff4c9bb0)
-        : const Color(0xff8bc5d5);
+        ? const Color(0xff52525b)
+        : const Color(0xffa1a1aa);
 
     final gradient = SweepGradient(
       startAngle: 0.0,

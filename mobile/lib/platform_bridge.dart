@@ -131,6 +131,10 @@ class AndroidMusicPlatform implements MusicPlatform, PlaybackProgressStream {
       });
   Future<String?> pickProfileImage() =>
       _methods.invokeMethod<String>('pickProfileImage');
+  Future<String?> pickWallpaperImage() =>
+      _methods.invokeMethod<String>('pickWallpaperImage');
+  Future<void> clearWallpaperImage() =>
+      _methods.invokeMethod('clearWallpaperImage');
   Future<void> updateProfile(String displayName, {String? image}) =>
       _methods.invokeMethod('updateProfile', {
         'displayName': displayName,

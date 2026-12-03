@@ -12,6 +12,10 @@ data class AppPreferences(
     val shuffle: Boolean = false,
     val downloadQuality: String = "standard",
     val crossfade: Boolean = false,
+    val backgroundMode: String = "dynamic",
+    val wallpaperPath: String = "",
+    val wallpaperBlur: Int = 16,
+    val wallpaperDim: Int = 46,
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "light" to light,
@@ -22,17 +26,28 @@ data class AppPreferences(
         "shuffle" to shuffle,
         "downloadQuality" to downloadQuality,
         "crossfade" to crossfade,
+        "backgroundMode" to backgroundMode,
+        "wallpaperPath" to wallpaperPath,
+        "wallpaperBlur" to wallpaperBlur,
+        "wallpaperDim" to wallpaperDim,
     )
 
     companion object {
         val speeds = setOf(.75f, 1f, 1.25f, 1.5f, 2f)
         val repeatModes = setOf("off", "all", "one")
         val downloadQualities = setOf("economy", "standard", "high")
+        val backgroundModes = setOf("dynamic", "custom", "off")
 
         fun fromMap(values: Map<*, *>, defaults: AppPreferences = AppPreferences()): AppPreferences {
             val rate = (values["speed"] as? Number)?.toDouble()
             val repeat = values["repeatMode"] as? String
             val quality = values["downloadQuality"] as? String
+            val bgMode = values["backgroundMode"] as? String
+            val nextWallpaperPath = if (values.containsKey("wallpaperPath")) {
+                (values["wallpaperPath"] as? String ?: "").trim().take(512)
+            } else {
+                defaults.wallpaperPath
+            }
             return AppPreferences(
                 values["light"] as? Boolean ?: defaults.light,
                 (values["volume"] as? Number)?.toInt()?.coerceIn(0, 100) ?: defaults.volume,
@@ -42,6 +57,10 @@ data class AppPreferences(
                 values["shuffle"] as? Boolean ?: defaults.shuffle,
                 if (quality in downloadQualities) quality!! else defaults.downloadQuality,
                 values["crossfade"] as? Boolean ?: defaults.crossfade,
+                if (bgMode in backgroundModes) bgMode!! else defaults.backgroundMode,
+                nextWallpaperPath,
+                (values["wallpaperBlur"] as? Number)?.toInt()?.coerceIn(0, 40) ?: defaults.wallpaperBlur,
+                (values["wallpaperDim"] as? Number)?.toInt()?.coerceIn(0, 80) ?: defaults.wallpaperDim,
             )
         }
     }

@@ -9,7 +9,7 @@ import RankingSection from "@/components/RankingSection";
 import SongCard from "@/components/SongCard";
 import { getYouTubeSongs } from "@/lib/youtube";
 
-// The category URL is dynamic; MongoDB caches each feed for one hour.
+// The category URL is dynamic; MongoDB caches discovery feeds for 24h (with 7-day stale fallback).
 export const revalidate = 1800;
 
 async function LoadedRanking({ result, genreKey }) {
@@ -79,9 +79,9 @@ export default async function Home({ searchParams }) {
   } else {
     // Start all feeds together, then stream each without waiting for the slowest.
     [mostViewedResult, newestResult, rankingResult] = [
-      getYouTubeSongs(currentQuery, currentToken, "viewCount", 5),
-      getYouTubeSongs(currentQuery, "", "date", 5),
-      currentToken ? null : getYouTubeSongs(`${currentQuery} trending`, "", "relevance", 10),
+      getYouTubeSongs(currentQuery, currentToken, "viewCount", 5, "all", { cacheScope: "feed" }),
+      getYouTubeSongs(currentQuery, "", "date", 5, "all", { cacheScope: "feed" }),
+      currentToken ? null : getYouTubeSongs(`${currentQuery} trending`, "", "relevance", 10, "all", { cacheScope: "feed" }),
     ];
   }
 

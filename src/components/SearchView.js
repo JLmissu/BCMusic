@@ -68,7 +68,11 @@ function SearchContent() {
           `/api/search?q=${encodeURIComponent(activeSearch)}&pageToken=${encodeURIComponent(pageToken)}&maxResults=10&order=${encodeURIComponent(activeOrder)}&filter=${encodeURIComponent(activeFilter)}`,
           { signal: controller.signal }
         );
-        if (!result.ok) throw new Error('Search failed');
+        if (!result.ok) {
+          if (controller.signal.aborted) return;
+          setResponse({ requestKey, items: [], error: true, unavailable: result.status === 503 });
+          return;
+        }
         const data = await result.json();
         if (controller.signal.aborted) return;
         setResponse({ ...data, requestKey });
@@ -213,7 +217,13 @@ function SearchContent() {
           </h2>
 
           {currentResponse?.error ? (
-            <p role="alert" className="muted-text py-8">{language === 'vi' ? 'Không thể tìm kiếm. Vui lòng thử lại.' : 'Search failed. Please try again.'}</p>
+            <p role="alert" className="muted-text py-8">
+              {currentResponse.unavailable
+                ? (language === 'vi'
+                  ? 'Nguồn nhạc tạm thời quá tải hoặc đã hết hạn mức tìm kiếm trong ngày. Vui lòng thử lại sau.'
+                  : 'Music source is temporarily unavailable or reached its daily search limit. Please try again later.')
+                : (language === 'vi' ? 'Không thể tìm kiếm. Vui lòng thử lại.' : 'Search failed. Please try again.')}
+            </p>
           ) : results.length === 0 ? (
             <div className="surface-card rounded-3xl p-12 text-center border border-[var(--border)]">
               <Search size={48} className="mx-auto mb-4 text-[var(--muted-text)] opacity-40" />

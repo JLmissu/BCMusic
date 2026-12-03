@@ -1321,6 +1321,29 @@ class MusicController extends ChangeNotifier {
     await _perform(() => platform.updatePreferences(changes));
   }
 
+  Future<bool> pickWallpaperImage() async {
+    final bridge = platform;
+    if (bridge is! AndroidMusicPlatform) return false;
+    var picked = false;
+    await _perform(() async {
+      final path = await bridge.pickWallpaperImage();
+      picked = path != null && path.isNotEmpty;
+    });
+    return picked;
+  }
+
+  Future<void> clearWallpaperImage() async {
+    final bridge = platform;
+    if (bridge is AndroidMusicPlatform) {
+      await _perform(bridge.clearWallpaperImage);
+    } else {
+      await updatePreferences({
+        'wallpaperPath': '',
+        'backgroundMode': 'dynamic',
+      });
+    }
+  }
+
   Future<void> authenticate(
     String username,
     String password, {

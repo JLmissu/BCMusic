@@ -9,7 +9,7 @@ import 'discovery.dart';
 import 'library_sort.dart' show foldForSort;
 import 'models.dart';
 import 'track_actions.dart';
-import 'track_widgets.dart' show TrackArtwork;
+import 'track_widgets.dart' show TrackArtwork, isLetterboxedYouTubeThumbnail;
 
 typedef DiscoveryTrackAction = void Function(
   TrackAction action,
@@ -216,11 +216,11 @@ class DiscoveryScreen extends StatelessWidget {
                       children: [
                         Text(
                           entry.eyebrow,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 9.5,
                             letterSpacing: 1.6,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xff7a758e),
+                            color: context.palette.muted,
                           ),
                         ),
                         const SizedBox(height: 5),
@@ -246,9 +246,9 @@ class DiscoveryScreen extends StatelessWidget {
                                   Container(
                                     width: 6,
                                     height: 6,
-                                    decoration: const BoxDecoration(
+                                    decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: Color(0xffff6b8b),
+                                      color: context.palette.action,
                                     ),
                                   ),
                                 ],
@@ -280,11 +280,11 @@ class DiscoveryScreen extends StatelessWidget {
                             'GIAI ĐIỆU NỔI BẬT',
                             'MỚI PHÁT HÀNH',
                           ][index],
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 9.5,
                             letterSpacing: 1.6,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xff7a758e),
+                            color: context.palette.muted,
                           ),
                         ),
                         const SizedBox(height: 5),
@@ -314,9 +314,9 @@ class DiscoveryScreen extends StatelessWidget {
                                   Container(
                                     width: 6,
                                     height: 6,
-                                    decoration: const BoxDecoration(
+                                    decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: Color(0xffc4acee),
+                                      color: context.palette.action,
                                     ),
                                   ),
                                 ],
@@ -403,15 +403,15 @@ class ListeningHero extends StatelessWidget {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          Color(0xe627243c),
-          Color(0xbf262235),
-          Color(0xb3323543),
+          Color(0xc81a1b22),
+          Color(0xd8121318),
+          Color(0xe016171d),
         ],
       ),
-      borderColor: light ? palette.border : const Color(0x36c4b4dd),
+      borderColor: light ? palette.border : const Color(0x24ffffff),
       child: Stack(
         children: [
-          // Đĩa than Vinyl nghệ thuật góc phải (.vinyl trong App.tsx)
+          // Đĩa than Vinyl nghệ thuật góc phải
           Positioned(
             right: discArtwork == null ? -55 : 14,
             top: 0,
@@ -425,19 +425,19 @@ class ListeningHero extends StatelessWidget {
                     shape: BoxShape.circle,
                     gradient: const SweepGradient(
                       colors: [
-                        Color(0xff15141c),
-                        Color(0xff33303b),
-                        Color(0xff191720),
-                        Color(0xff45434b),
-                        Color(0xff15141c),
+                        Color(0xff141418),
+                        Color(0xff2c2d34),
+                        Color(0xff17171c),
+                        Color(0xff383942),
+                        Color(0xff141418),
                       ],
                     ),
                     border: discArtwork == null
-                        ? Border.all(color: const Color(0x55747079))
+                        ? Border.all(color: const Color(0x40ffffff))
                         : null,
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x66090711),
+                        color: Color(0x66000000),
                         blurRadius: 24,
                         offset: Offset(-8, 12),
                       ),
@@ -456,15 +456,13 @@ class ListeningHero extends StatelessWidget {
                             height: 60,
                             decoration: const BoxDecoration(
                               shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                colors: [Color(0xffd9c8ed), Color(0xff9784b4)],
-                              ),
+                              color: Colors.white,
                             ),
                             child: const Center(
                               child: Text(
                                 'BC',
                                 style: TextStyle(
-                                  color: Color(0xff43334d),
+                                  color: Color(0xff09090b),
                                   fontWeight: FontWeight.w800,
                                   fontSize: 18,
                                   letterSpacing: -1,
@@ -497,7 +495,7 @@ class ListeningHero extends StatelessWidget {
                         height: 5,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: palette.pink,
+                          color: palette.action,
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -510,9 +508,7 @@ class ListeningHero extends StatelessWidget {
                             fontSize: 10,
                             letterSpacing: 1.3,
                             fontWeight: FontWeight.w600,
-                            color: light
-                                ? palette.action
-                                : const Color(0xffc9b6e8),
+                            color: palette.muted,
                           ),
                         ),
                       ),
@@ -527,9 +523,7 @@ class ListeningHero extends StatelessWidget {
                             return EqualizerBars(
                               active: active,
                               size: 14,
-                              color: light
-                                  ? palette.action
-                                  : const Color(0xffc5b3e9),
+                              color: palette.action,
                             );
                           },
                         ),
@@ -553,8 +547,8 @@ class ListeningHero extends StatelessWidget {
                           text: 'cảm xúc.',
                           style: TextStyle(
                             color: light
-                                ? palette.action
-                                : const Color(0xffc9b7ef),
+                                ? palette.muted
+                                : const Color(0xffd4d4d8),
                           ),
                         ),
                       ],
@@ -709,8 +703,8 @@ class FeedCarousel extends StatelessWidget {
                           height: 36,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: const Color(0xcc14111e),
-                            border: Border.all(color: const Color(0x66ffffff)),
+                            color: const Color(0xd809090b),
+                            border: Border.all(color: const Color(0x55ffffff)),
                           ),
                           child: const Icon(
                             Icons.play_arrow_rounded,
@@ -805,7 +799,7 @@ class FeedRows extends StatelessWidget {
             child: Material(
               color: Theme.of(context).brightness == Brightness.light
                   ? context.palette.surface
-                  : const Color(0x88171b26),
+                  : const Color(0xa814151a),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
                 side: BorderSide(color: context.palette.border),
@@ -884,9 +878,9 @@ class SongImage extends StatelessWidget {
   final DiscoverySong song;
   final double size;
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(12),
-    child: Image.network(
+  Widget build(BuildContext context) {
+    final letterboxed = isLetterboxedYouTubeThumbnail(song.thumbnail);
+    final Widget image = Image.network(
       song.thumbnail,
       width: size,
       height: size,
@@ -898,8 +892,18 @@ class SongImage extends StatelessWidget {
         color: context.palette.raised,
         child: Icon(Icons.music_note_rounded, color: context.palette.action),
       ),
-    ),
-  );
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: letterboxed
+            ? Transform.scale(scale: 1.36, child: image)
+            : image,
+      ),
+    );
+  }
 }
 
 class DataMessage extends StatelessWidget {
@@ -1104,7 +1108,7 @@ class _SearchScreenState extends State<SearchScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: light ? palette.surface : const Color(0x88191d28),
+        color: light ? palette.surface : const Color(0xa814151a),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: palette.border),
@@ -1187,28 +1191,28 @@ class _SearchScreenState extends State<SearchScreen> {
         'Chill một chút',
         'Lofi',
         'SLOW DOWN. TUNE IN.',
-        [Color(0xff3a2b55), Color(0xff252136)],
+        [Color(0xff27272d), Color(0xff141519)],
         Icons.headphones_rounded,
       ),
       (
         'Năng lượng mới',
         'TikTok Remix',
         'TURN IT ALL THE WAY UP.',
-        [Color(0xff58362d), Color(0xff2d2224)],
+        [Color(0xff312c2a), Color(0xff171516)],
         Icons.music_note_rounded,
       ),
       (
         'Nhẹ nhàng thôi',
         'Acoustic',
         'JUST YOU & THE MUSIC.',
-        [Color(0xff2c4b41), Color(0xff1c2a29)],
+        [Color(0xff232e2b), Color(0xff141918)],
         Icons.cloud_outlined,
       ),
       (
         'Nhạc Việt yêu thích',
         'Rap Việt',
         'HOMEGROWN SOUNDS.',
-        [Color(0xff513144), Color(0xff2d202d)],
+        [Color(0xff2c282b), Color(0xff161518)],
         Icons.favorite_border_rounded,
       ),
     ];
@@ -1219,12 +1223,12 @@ class _SearchScreenState extends State<SearchScreen> {
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 130),
           sliver: SliverList.list(
             children: [
-              const Text(
+              Text(
                 'FIND YOUR NEXT FAVORITE',
                 style: TextStyle(
                   fontSize: 9.5,
                   letterSpacing: 1.8,
-                  color: Color(0xff8f84a9),
+                  color: context.palette.muted,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1252,9 +1256,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 decoration: InputDecoration(
                   counterText: '',
                   hintText: 'Tìm bài hát, nghệ sĩ, thể loại…',
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     Icons.search_rounded,
-                    color: Color(0xffab9bc3),
+                    color: context.palette.muted,
                   ),
                   suffixIcon: query.isEmpty
                       ? null
@@ -1476,7 +1480,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       child: Material(
                         color: Theme.of(context).brightness == Brightness.light
                             ? context.palette.surface
-                            : const Color(0x88191d28),
+                            : const Color(0xa814151a),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                           side: BorderSide(color: context.palette.border),

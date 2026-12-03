@@ -21,7 +21,7 @@ export async function GET(request) {
   }
 
   try {
-    const result = await getYouTubeSongs(query, '', order, 8);
+    const result = await getYouTubeSongs(query, '', order, 8, 'all', { cacheScope: 'feed' });
     if (result.unavailable) {
       return NextResponse.json({ items: [] }, { status: 503, headers: { 'Retry-After': '30' } });
     }

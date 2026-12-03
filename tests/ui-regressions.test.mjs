@@ -339,3 +339,58 @@ test('deselecting a genre prevents its pending results from returning', async ()
     assert.equal(results.newestSongs.length, 0);
   } finally { fixture.harness.unmount(); }
 });
+
+test('GenreExplorer shows unavailable alert instead of empty text on 503 and preserves a healthy column', async () => {
+  const harness = createHookHarness();
+  const { default: GenreExplorer } = await loadModule('src/components/GenreExplorer.js', {
+    react: harness.react, 'next/image': { default: () => null },
+    '@/lib/store': { useMusicStore: () => ({}) },
+  }, {
+    fetch: async (url) => {
+      if (String(url).includes('order=viewCount')) {
+        return { ok: true, status: 200, json: async () => ({ items: [{ id: 'cached-1', title: 'Cached Track', artist: 'Artist' }] }) };
+      }
+      return { ok: false, status: 503, json: async () => ({ items: [] }) };
+    },
+  });
+  try {
+    const tree = harness.render(GenreExplorer);
+    harness.flushEffects();
+    const pill = find(tree, node => node.props?.item?.key === 'seasonal');
+    await pill.props.onClick(pill.props.item);
+    await settle();
+    const updated = harness.render(GenreExplorer);
+    const resultsProps = find(updated, node => typeof node.type === 'function' && node.type.name === 'ExploreResults').props;
+    assert.equal(resultsProps.songs[0]?.id, 'cached-1', 'cached column must remain visible when the sibling column hits 503');
+    assert.deepEqual({ ...resultsProps.unavailable }, { mostViewed: false, newest: true });
+    const renderedResults = find(updated, node => typeof node.type === 'function' && node.type.name === 'ExploreResults').type(resultsProps);
+    const alerts = findAll(renderedResults, node => node.props?.role === 'alert');
+    assert.equal(alerts.length, 1);
+  } finally { harness.unmount(); }
+});
+
+test('SearchView shows a quota/unavailable alert on HTTP 503 instead of generic search failure', async () => {
+  const harness = createHookHarness();
+  const params = new URLSearchParams('q=dangrangto');
+  const settings = {
+    language: 'en', searchHistory: [], addSearchHistory() {}, removeSearchHistory() {}, clearSearchHistory() {},
+  };
+  const { default: SearchView } = await loadModule('src/components/SearchView.js', {
+    react: harness.react,
+    'next/navigation': { useRouter: () => ({ push() {} }), useSearchParams: () => params },
+    '@/lib/store': { useSettingsStore: selector => selector(settings) },
+    '@/components/SongCard': { default: () => null },
+  }, {
+    fetch: async () => ({ ok: false, status: 503, json: async () => ({ items: [] }) }),
+  });
+  try {
+    const content = find(SearchView(), node => typeof node.type === 'function' && node.type.name === 'SearchContent');
+    harness.render(content.type);
+    harness.flushEffects();
+    await settle();
+    const updated = harness.render(content.type);
+    const alert = find(updated, node => node.props?.role === 'alert');
+    assert.ok(alert);
+    assert.match(String(alert.props.children), /daily search limit|temporarily unavailable/i);
+  } finally { harness.unmount(); }
+});

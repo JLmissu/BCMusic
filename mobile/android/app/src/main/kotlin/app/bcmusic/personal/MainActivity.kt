@@ -47,6 +47,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     private var exportDestination: CancellableContinuation<Uri?>? = null
     private var exportingMp4 = false
     private var profileImage: CancellableContinuation<Uri?>? = null
+    private var wallpaperImage: CancellableContinuation<Uri?>? = null
     private var spectrumSink: EventChannel.EventSink? = null
     private var spectrumJob: Job? = null
     private var progressSink: EventChannel.EventSink? = null
@@ -78,6 +79,12 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
             continuation?.resume(if (resultCode == Activity.RESULT_OK) data?.data else null)
             return
         }
+        if (requestCode == 7043) {
+            val continuation = wallpaperImage
+            wallpaperImage = null
+            continuation?.resume(if (resultCode == Activity.RESULT_OK) data?.data else null)
+            return
+        }
         if (requestCode != 7041) return
         val continuation = exportDestination
         exportDestination = null
@@ -86,6 +93,89 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
 
     private val listener: () -> Unit = { sink?.success(library.snapshot()) }
     private val progressListener: (Map<String, Any?>) -> Unit = { progressSink?.success(it) }
+
+    private suspend fun pickWallpaperImage(): String? {
+        if (wallpaperImage != null) throw SourceFailure("BUSY", "Đang chọn ảnh nền.")
+        val uri = suspendCancellableCoroutine<Uri?> { continuation ->
+            wallpaperImage = continuation
+            continuation.invokeOnCancellation { wallpaperImage = null }
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            }
+            try {
+                startActivityForResult(intent, 7043)
+            } catch (error: Exception) {
+                wallpaperImage = null
+                continuation.resumeWithException(error)
+            }
+        } ?: return null
+        val savedPath = withContext(Dispatchers.IO) {
+            val mime = contentResolver.getType(uri)
+            val ext = when (mime) {
+                "image/jpeg" -> "jpg"
+                "image/png" -> "png"
+                "image/webp" -> "webp"
+                "image/gif" -> "gif"
+                else -> throw SourceFailure("INPUT", "Hãy chọn ảnh PNG, JPEG, WebP hoặc GIF.")
+            }
+            val dest = java.io.File(filesDir, "custom_wallpaper_${System.currentTimeMillis()}.$ext")
+            val stream = contentResolver.openInputStream(uri)
+                ?: throw SourceFailure("INPUT", "Không đọc được ảnh đã chọn.")
+            var total = 0L
+            val maxBytes = 30L * 1024L * 1024L
+            try {
+                stream.use { input ->
+                    dest.outputStream().use { output ->
+                        val buffer = ByteArray(16384)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            if (total > maxBytes) {
+                                throw SourceFailure("INPUT", "Ảnh nền vượt quá giới hạn 30 MB.")
+                            }
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                dest.delete()
+                throw error
+            }
+            filesDir.listFiles()?.forEach { file ->
+                if (file.name.startsWith("custom_wallpaper_") && file.absolutePath != dest.absolutePath) {
+                    file.delete()
+                }
+            }
+            library.preferences.update(
+                mapOf(
+                    "wallpaperPath" to dest.absolutePath,
+                    "backgroundMode" to "custom",
+                ),
+            )
+            dest.absolutePath
+        }
+        library.emit()
+        return savedPath
+    }
+
+    private suspend fun clearWallpaperImage() {
+        withContext(Dispatchers.IO) {
+            filesDir.listFiles()?.forEach { file ->
+                if (file.name.startsWith("custom_wallpaper_")) {
+                    file.delete()
+                }
+            }
+            library.preferences.update(
+                mapOf(
+                    "wallpaperPath" to "",
+                    "backgroundMode" to "dynamic",
+                ),
+            )
+        }
+        library.emit()
+    }
 
     private suspend fun pickProfileImage(): String? {
         if (profileImage != null) throw SourceFailure("BUSY", "Đang chọn ảnh đại diện.")
@@ -683,6 +773,11 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
                         result.success(null)
                     }
                     "pickProfileImage" -> result.success(pickProfileImage())
+                    "pickWallpaperImage" -> result.success(pickWallpaperImage())
+                    "clearWallpaperImage" -> {
+                        clearWallpaperImage()
+                        result.success(null)
+                    }
                     "updateProfile" -> {
                         val name = call.argument<String>("displayName").orEmpty()
                         val image = call.argument<String>("image")

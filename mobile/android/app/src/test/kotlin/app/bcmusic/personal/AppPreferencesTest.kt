@@ -84,4 +84,38 @@ class AppPreferencesTest {
         org.junit.Assert.assertNull(library.onlineTrack)
         assertEquals("all", library.preferences.current.repeatMode)
     }
+
+    @Test fun backgroundModeAndWallpaperPreferencesPersistAndValidate() {
+        val context = RuntimeEnvironment.getApplication()
+        val store = PreferenceStore(context)
+        assertEquals("dynamic", store.current.backgroundMode)
+        assertEquals("", store.current.wallpaperPath)
+        assertEquals(16, store.current.wallpaperBlur)
+        assertEquals(46, store.current.wallpaperDim)
+
+        store.update(
+            mapOf(
+                "backgroundMode" to "custom",
+                "wallpaperPath" to "/data/user/0/app.bcmusic.personal/files/custom_wallpaper_1.jpg",
+                "wallpaperBlur" to 75,
+                "wallpaperDim" to 120,
+            ),
+        )
+        val updated = PreferenceStore(context).current
+        assertEquals("custom", updated.backgroundMode)
+        assertEquals("/data/user/0/app.bcmusic.personal/files/custom_wallpaper_1.jpg", updated.wallpaperPath)
+        assertEquals(40, updated.wallpaperBlur)
+        assertEquals(80, updated.wallpaperDim)
+
+        // Invalid backgroundMode falls back to existing mode; negative blur/dim clamp to 0
+        store.update(mapOf("backgroundMode" to "neon", "wallpaperBlur" to -10, "wallpaperDim" to -2))
+        val clamped = PreferenceStore(context).current
+        assertEquals("custom", clamped.backgroundMode)
+        assertEquals(0, clamped.wallpaperBlur)
+        assertEquals(0, clamped.wallpaperDim)
+
+        store.update(mapOf("backgroundMode" to "off", "wallpaperPath" to ""))
+        assertEquals("off", PreferenceStore(context).current.backgroundMode)
+        assertEquals("", PreferenceStore(context).current.wallpaperPath)
+    }
 }

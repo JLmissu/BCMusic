@@ -3,7 +3,8 @@ import SongCache from '@/models/SongCache';
 import { parseYouTubeDuration, filterYouTubeShorts, SHORTS_FILTER_VERSION } from '@/lib/youtube-shorts';
 import { normalizeSearchTrack, rankSearchSongs } from '@/lib/track-metadata';
 
-const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour in milliseconds
+export const SEARCH_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours for user searches
+export const FEED_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours for discovery/category feeds
 const SEARCH_TIMEOUT_MS = Number(process.env.YOUTUBE_SEARCH_TIMEOUT_MS) || 10000;
 const STATS_TIMEOUT_MS = Number(process.env.YOUTUBE_STATS_TIMEOUT_MS) || 4500;
 const inFlight = new Map();
@@ -62,11 +63,12 @@ export function filterMusicSongs(songs, query = '') {
 }
 
 /**
- * Build a unique cache key from query parameters.
+ * Build a unique cache key from query parameters (normalizing case/spacing so equivalent queries share one cache entry).
  */
 function buildCacheKey(query, order, maxResults, pageToken, filter = 'all') {
+  const normalizedQuery = String(query || '').normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
   const filterSuffix = filter && filter !== 'all' ? `__${filter}` : '';
-  return `youtube-music-v3:${query}__${order}__${maxResults}__${pageToken || 'first'}${filterSuffix}`;
+  return `youtube-music-v3:${normalizedQuery}__${order}__${maxResults}__${pageToken || 'first'}${filterSuffix}`;
 }
 
 /**
@@ -179,7 +181,8 @@ async function fetchFromYouTube(searchQuery, pageToken = '', order = 'relevance'
   let shortsFilterComplete = result1.shortsFilterComplete;
 
   let finalItems = [...tier1Ranked];
-  const threshold = Math.min(5, maxResults);
+  // Require at least 3 music tracks before spending an extra 100-unit Tier 2 search call.
+  const threshold = Math.min(3, maxResults);
 
   // Tier 2 (Fallback): Only run when on first page (!pageToken), filtered results < threshold,
   // and Tier 1 filter completed cleanly (no probe timeout/budget exhaustion)
@@ -227,12 +230,18 @@ function prepareCachedItems(songs, searchQuery, order, filter) {
     : normalized;
 }
 
+function resolveCacheTtlMs(options) {
+  if (Number.isFinite(options?.cacheTtlMs) && options.cacheTtlMs > 0) {
+    return options.cacheTtlMs;
+  }
+  return options?.cacheScope === 'feed' ? FEED_CACHE_TTL_MS : SEARCH_CACHE_TTL_MS;
+}
+
 /**
- * Read the one-hour MongoDB cache before contacting YouTube. Legacy entries
- * are filtered once without extending their expiry. Verified entries, including
- * successful empty results, need no further provider calls during that hour.
+ * Read MongoDB cache (6h default for search, 24h for discovery feeds, 7d stale fallback)
+ * before contacting YouTube. Legacy entries are filtered once without extending their expiry.
  */
-async function loadSongs(cacheKey, searchQuery, pageToken, order, maxResults, filter = 'all') {
+async function loadSongs(cacheKey, searchQuery, pageToken, order, maxResults, filter = 'all', cacheTtlMs = SEARCH_CACHE_TTL_MS) {
   let cached = null;
   let cacheAvailable = false;
   try {
@@ -243,7 +252,7 @@ async function loadSongs(cacheKey, searchQuery, pageToken, order, maxResults, fi
     console.warn('YouTube cache read unavailable; using the provider.');
   }
 
-  if (cached && Date.now() - new Date(cached.cachedAt).getTime() < CACHE_TTL_MS) {
+  if (cached && Date.now() - new Date(cached.cachedAt).getTime() < cacheTtlMs) {
     const verified = cached.shortsFiltered && cached.shortsFilterVersion === SHORTS_FILTER_VERSION;
     const filtered = verified ? { items: cached.songs || [], complete: true } : await filterYouTubeShorts(cached.songs || []);
     const items = filtered.items;
@@ -303,10 +312,11 @@ async function loadSongs(cacheKey, searchQuery, pageToken, order, maxResults, fi
   return page;
 }
 
-export function getYouTubeSongs(searchQuery, pageToken = '', order = 'relevance', maxResults = 5, filter = 'all') {
+export function getYouTubeSongs(searchQuery, pageToken = '', order = 'relevance', maxResults = 5, filter = 'all', options = {}) {
   const cacheKey = buildCacheKey(searchQuery, order, maxResults, pageToken, filter);
   if (inFlight.has(cacheKey)) return inFlight.get(cacheKey);
-  const request = loadSongs(cacheKey, searchQuery, pageToken, order, maxResults, filter)
+  const cacheTtlMs = resolveCacheTtlMs(options);
+  const request = loadSongs(cacheKey, searchQuery, pageToken, order, maxResults, filter, cacheTtlMs)
     .finally(() => inFlight.delete(cacheKey));
   inFlight.set(cacheKey, request);
   return request;

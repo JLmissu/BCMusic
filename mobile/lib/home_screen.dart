@@ -109,10 +109,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   widget.soundCloud
                       ? 'DISCOVER WITHOUT LIMITS'
                       : 'YOUR MUSIC, EVERYWHERE',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 1.8,
-                    color: Color(0xff8f84a9),
+                    color: context.palette.muted,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -151,17 +151,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 18),
 
-                // .storage-card.glass / .soundcloud-card từ App.tsx
+                // Storage / SoundCloud summary card (Graphite monochrome)
                 LiquidGlassCard(
                   borderRadius: 18,
                   padding: const EdgeInsets.all(18),
-                  gradient: LinearGradient(
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                    colors: widget.soundCloud
-                        ? const [Color(0x459c5633), Color(0x991a1c29)]
-                        : const [Color(0x4567508c), Color(0x991a1c29)],
-                  ),
+                  gradient: Theme.of(context).brightness == Brightness.light
+                      ? context.palette.surfaceGradient
+                      : LinearGradient(
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                          colors: widget.soundCloud
+                              ? const [Color(0x389c5633), Color(0xb314151a)]
+                              : const [Color(0xc81c1d23), Color(0xd8121318)],
+                        ),
                   child: Stack(
                     children: [
                       Positioned(
@@ -175,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               size: 12,
                               color: widget.soundCloud
                                   ? const Color(0xffdca27d)
-                                  : const Color(0xffb3a0cd),
+                                  : context.palette.muted,
                             ),
                             const SizedBox(width: 4),
                             Text(
@@ -188,7 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 fontWeight: FontWeight.w700,
                                 color: widget.soundCloud
                                     ? const Color(0xffdca27d)
-                                    : const Color(0xffb3a0cd),
+                                    : context.palette.muted,
                               ),
                             ),
                           ],
@@ -203,9 +205,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               borderRadius: BorderRadius.circular(14),
                               color: widget.soundCloud
                                   ? const Color(0x26bb7b4b)
-                                  : const Color(0x24b7a1de),
+                                  : context.palette.selection,
                               border: Border.all(
-                                color: const Color(0x28c7b1ed),
+                                color: context.palette.border,
                               ),
                             ),
                             child: Icon(
@@ -214,7 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   : Icons.download_done_rounded,
                               color: widget.soundCloud
                                   ? const Color(0xffdca27d)
-                                  : const Color(0xffc2addb),
+                                  : context.palette.text,
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -235,8 +237,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                 const SizedBox(height: 5),
                                 Text(
                                   '${totalMb.toStringAsFixed(1)} MB đã sử dụng · Nghe cả khi mất mạng',
-                                  style: const TextStyle(
-                                    color: Color(0xff8d849e),
+                                  style: TextStyle(
+                                    color: context.palette.muted,
                                     fontSize: 11.5,
                                   ),
                                 ),
@@ -251,8 +253,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                             1.0,
                                           ),
                                     minHeight: 3,
-                                    backgroundColor: const Color(0x18ffffff),
-                                    color: const Color(0xffc4b3dc),
+                                    backgroundColor: context.palette.border,
+                                    color: context.palette.action,
                                   ),
                                 ),
                               ],
@@ -331,8 +333,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           label: Text(label),
                           labelStyle: TextStyle(
                             color: _filter == filter
-                                ? const Color(0xffddd3f1)
-                                : const Color(0xff959aac),
+                                ? context.palette.action
+                                : context.palette.muted,
+                            fontWeight: _filter == filter
+                                ? FontWeight.w700
+                                : FontWeight.w500,
                           ),
                           selected: _filter == filter,
                           onSelected: (_) => setState(() => _filter = filter),
@@ -423,10 +428,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.music_note_rounded,
                       size: 48,
-                      color: Color(0xffa68abd),
+                      color: context.palette.muted,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -434,10 +439,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           ? 'Chưa có bài đã tải'
                           : 'Không có bài phù hợp',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xffc5b6d3),
+                        color: context.palette.text,
                       ),
                     ),
                     const SizedBox(height: 8),

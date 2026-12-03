@@ -66,11 +66,12 @@ void main() {
           'Playlist',
           'SoundCloud',
         ]) {
+          final nav = find.byType(GlassNavigationBar);
+          final byText = find.descendant(of: nav, matching: find.text(label));
           await tester.tap(
-            find.descendant(
-              of: find.byType(GlassNavigationBar),
-              matching: find.text(label),
-            ),
+            byText.evaluate().isNotEmpty
+                ? byText
+                : find.descendant(of: nav, matching: find.byTooltip(label)),
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: label);

@@ -333,291 +333,332 @@ class _AppShellState extends State<AppShell> {
         ),
       ];
 
-      return Scaffold(
-        extendBody: true,
-        appBar: AppBar(
-          toolbarHeight: 64,
-          titleSpacing: 18,
-          title: Row(
+      final viewport = MediaQuery.sizeOf(context);
+      final isLandscape = isLandscapeLayout(viewport);
+      final activeTrack =
+          _music.playback.track ??
+          _music.tracks
+              .where((item) => item.id == _music.playback.trackId)
+              .firstOrNull;
+      final activeQueueItem =
+          _music.sourceQueueIndex != null &&
+              _music.sourceQueueIndex! < _music.sourceQueueItems.length
+          ? _music.sourceQueueItems[_music.sourceQueueIndex!]
+          : null;
+      final backdropPath = activeTrack?.artworkPath;
+      final backdropUrl = _music.playback.offline
+          ? activeTrack?.artworkUrl
+          : activeTrack?.artworkUrl ?? activeQueueItem?.artworkUrl;
+
+      Widget buildMiniPlayerSlot() {
+        final disableAnimations = MediaQuery.disableAnimationsOf(context);
+        final hasTrack = _music.playback.trackId != null;
+        return AnimatedSwitcher(
+          duration: disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
+          reverseDuration: disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
+          transitionBuilder: (child, animation) {
+            if (disableAnimations) return child;
+            final curved = animation.drive(
+              CurveTween(curve: Curves.easeOutCubic),
+            );
+            return SizeTransition(
+              sizeFactor: curved,
+              alignment: Alignment.topCenter,
+              child: FadeTransition(opacity: curved, child: child),
+            );
+          },
+          layoutBuilder: (currentChild, previousChildren) => Stack(
+            alignment: Alignment.bottomCenter,
             children: [
-              // Logo .brand-logo từ App.tsx
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xffc3b7fb), Color(0xff8b7acd)],
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x30b5a4f0),
-                      blurRadius: 16,
-                    ),
-                  ],
+              for (final previous in previousChildren)
+                IgnorePointer(
+                  child: HeroMode(enabled: false, child: previous),
                 ),
-                child: ClipOval(
-                  child: Image.asset(
-                    'assets/images/logo.png',
-                    width: 38,
-                    height: 38,
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.high,
-                    isAntiAlias: true,
-                    gaplessPlayback: true,
-                    errorBuilder: (_, _, _) => const Center(
-                      child: EqualizerBars(
-                        active: false,
-                        color: Color(0xff211a36),
-                        size: 18,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'BCMusic',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'BeVietnamPro',
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.8,
-                        color: context.palette.text,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      getHeaderGreeting(account?.name),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: context.palette.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              ?currentChild,
             ],
           ),
-          actions: [
-            PopupMenuButton<String>(
-              tooltip: 'Tài khoản',
-              icon: account == null
-                  ? Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          colors: [Color(0xffdac4ab), Color(0xff7d5d5c)],
-                        ),
-                        border: Border.all(color: Colors.white24, width: 1.5),
-                      ),
-                      child: const Icon(
-                        Icons.person_rounded,
-                        size: 18,
-                        color: Color(0xff3c2e31),
-                      ),
-                    )
-                  : AccountAvatar(account: account),
-              onSelected: (action) {
-                if (action == 'signOut') {
-                  _music.signOut();
-                } else if (action == 'profile' && account != null) {
-                  _showProfile();
-                } else {
-                  _showAccount(register: action == 'register');
-                }
-              },
-              itemBuilder: (_) => account == null
-                  ? const [
-                      PopupMenuItem(value: 'signIn', child: Text('Đăng nhập')),
-                      PopupMenuItem(value: 'register', child: Text('Đăng ký')),
-                    ]
-                  : const [
-                      PopupMenuItem(value: 'profile', child: Text('Hồ sơ')),
-                      PopupMenuItem(value: 'signOut', child: Text('Đăng xuất')),
-                    ],
-            ),
-            IconButton(
-              tooltip: 'Cài đặt',
-              onPressed: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                useSafeArea: true,
-                builder: (_) => SettingsScreen(controller: _music),
-              ),
-              icon: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0x0affffff),
-                  border: Border.all(color: const Color(0x18ffffff)),
-                ),
-                child: const Icon(Icons.settings_outlined, size: 18),
-              ),
-            ),
-            PopupMenuButton<String>(
-              tooltip: 'Tùy chọn BCMusic',
-              icon: const Icon(Icons.more_horiz_rounded),
-              onSelected: (value) {
-                if (value == 'link') {
-                  _paste();
-                } else if (value == 'web') {
-                  _music.openWebsite();
-                } else {
-                  showAboutDialog(
-                    context: context,
-                    applicationName: 'BCMusic',
-                    applicationVersion: '${BCMusicConfig.appVersion} · Liquid Glass',
-                  );
-                }
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'link', child: Text('Nhập link bài hát')),
-                PopupMenuItem(value: 'web', child: Text('Mở web BCMusic')),
-                PopupMenuItem(value: 'about', child: Text('Về ứng dụng')),
-              ],
-            ),
-            const SizedBox(width: 8),
-          ],
-        ),
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment(0.6, -1.0),
-              radius: 1.2,
-              colors: [Color(0x3839264a), Color(0x000b0d14)],
-            ),
+          child: hasTrack
+              ? Padding(
+                  key: const ValueKey('mini-player'),
+                  padding: EdgeInsets.only(bottom: isLandscape ? 0 : 8),
+                  child: RepaintBoundary(
+                    child: PlayerControls(
+                      controller: _music,
+                      onDownload: _downloadSong,
+                      onAddToPlaylist: _addToPlaylist,
+                    ),
+                  ),
+                )
+              : const SizedBox.shrink(key: ValueKey('mini-player-empty')),
+        );
+      }
+
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          AppBackdrop(
+            preferences: _music.snapshot.preferences,
+            artworkPath: backdropPath,
+            artworkUrl: backdropUrl,
           ),
-          child: Column(
-            children: [
-              if (_music.openingSource)
-                const LinearProgressIndicator(
-                  minHeight: 2,
-                  semanticsLabel: 'Đang chuẩn bị phát',
-                ),
-              if ((_music.snapshot.accountError ?? _music.error)
-                  case final error?)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: LiquidGlassCard(
-                    borderRadius: 13,
-                    padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-                    borderColor: const Color(0x45c0a3df),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              error,
-                              style: const TextStyle(fontSize: 12.5),
-                            ),
+          Scaffold(
+            backgroundColor: Colors.transparent,
+            extendBody: !isLandscape,
+            appBar: AppBar(
+              toolbarHeight: isLandscape ? 54 : 64,
+              titleSpacing: 18,
+              title: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: context.palette.surface,
+                      border: Border.all(color: context.palette.border),
+                    ),
+                    child: ClipOval(
+                      child: Image.asset(
+                        'assets/images/logo.png',
+                        width: 36,
+                        height: 36,
+                        fit: BoxFit.cover,
+                        filterQuality: FilterQuality.high,
+                        isAntiAlias: true,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, _, _) => Center(
+                          child: EqualizerBars(
+                            active: false,
+                            color: context.palette.text,
+                            size: 16,
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'Đóng thông báo',
-                          onPressed: _music.snapshot.accountError == null
-                              ? _music.clearError
-                              : _music.clearAccountError,
-                          icon: const Icon(Icons.close_rounded, size: 18),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'BCMusic',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'BeVietnamPro',
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.8,
+                            color: context.palette.text,
+                          ),
                         ),
+                        if (!isLandscape) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            getHeaderGreeting(account?.name),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: context.palette.muted,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
+                ],
+              ),
+              actions: [
+                PopupMenuButton<String>(
+                  tooltip: 'Tài khoản',
+                  icon: account == null
+                      ? Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: context.palette.raised,
+                            border: Border.all(color: context.palette.border),
+                          ),
+                          child: Icon(
+                            Icons.person_rounded,
+                            size: 18,
+                            color: context.palette.text,
+                          ),
+                        )
+                      : AccountAvatar(account: account),
+                  onSelected: (action) {
+                    if (action == 'signOut') {
+                      _music.signOut();
+                    } else if (action == 'profile' && account != null) {
+                      _showProfile();
+                    } else {
+                      _showAccount(register: action == 'register');
+                    }
+                  },
+                  itemBuilder: (_) => account == null
+                      ? const [
+                          PopupMenuItem(value: 'signIn', child: Text('Đăng nhập')),
+                          PopupMenuItem(value: 'register', child: Text('Đăng ký')),
+                        ]
+                      : const [
+                          PopupMenuItem(value: 'profile', child: Text('Hồ sơ')),
+                          PopupMenuItem(value: 'signOut', child: Text('Đăng xuất')),
+                        ],
                 ),
-              Expanded(
-                child: SafeArea(
-                  top: false,
-                  bottom: false,
-                  child: _AnimatedTabStack(
-                    index: _tab,
-                    children: pages,
+                IconButton(
+                  tooltip: 'Cài đặt',
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    constraints: const BoxConstraints.expand(),
+                    builder: (_) => SettingsScreen(controller: _music),
+                  ),
+                  icon: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: context.palette.raised.withValues(alpha: 0.72),
+                      border: Border.all(color: context.palette.border),
+                    ),
+                    child: const Icon(Icons.settings_outlined, size: 18),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        bottomNavigationBar: SafeArea(
-          top: false,
-          child: Builder(
-            builder: (context) {
-              final disableAnimations = MediaQuery.disableAnimationsOf(context);
-              final hasTrack = _music.playback.trackId != null;
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedSwitcher(
-                      duration: disableAnimations
-                          ? Duration.zero
-                          : const Duration(milliseconds: 240),
-                      reverseDuration: disableAnimations
-                          ? Duration.zero
-                          : const Duration(milliseconds: 200),
-                      transitionBuilder: (child, animation) {
-                        if (disableAnimations) return child;
-                        final curved = animation.drive(
-                          CurveTween(curve: Curves.easeOutCubic),
-                        );
-                        return SizeTransition(
-                          sizeFactor: curved,
-                          alignment: Alignment.topCenter,
-                          child: FadeTransition(opacity: curved, child: child),
-                        );
-                      },
-                      layoutBuilder: (currentChild, previousChildren) => Stack(
-                        alignment: Alignment.bottomCenter,
-                        children: [
-                          for (final previous in previousChildren)
-                            IgnorePointer(
-                              child: HeroMode(enabled: false, child: previous),
-                            ),
-                          ?currentChild,
-                        ],
-                      ),
-                      child: hasTrack
-                          ? Padding(
-                              key: const ValueKey('mini-player'),
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: RepaintBoundary(
-                                child: PlayerControls(
-                                  controller: _music,
-                                  onDownload: _downloadSong,
-                                  onAddToPlaylist: _addToPlaylist,
-                                ),
-                              ),
-                            )
-                          : const SizedBox.shrink(
-                              key: ValueKey('mini-player-empty'),
-                            ),
+                PopupMenuButton<String>(
+                  tooltip: 'Tùy chọn BCMusic',
+                  icon: const Icon(Icons.more_horiz_rounded),
+                  onSelected: (value) {
+                    if (value == 'link') {
+                      _paste();
+                    } else if (value == 'web') {
+                      _music.openWebsite();
+                    } else {
+                      showAboutDialog(
+                        context: context,
+                        applicationName: 'BCMusic',
+                        applicationVersion:
+                            '${BCMusicConfig.appVersion} · Graphite',
+                      );
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'link',
+                      child: Text('Nhập link bài hát'),
                     ),
-                    RepaintBoundary(
-                      child: GlassNavigationBar(
-                        selectedIndex: _tab,
-                        onDestinationSelected: _select,
-                      ),
+                    PopupMenuItem(
+                      value: 'web',
+                      child: Text('Mở web BCMusic'),
                     ),
+                    PopupMenuItem(value: 'about', child: Text('Về ứng dụng')),
                   ],
                 ),
-              );
-            },
+                const SizedBox(width: 8),
+              ],
+            ),
+            body: Column(
+              children: [
+                if (_music.openingSource)
+                  const LinearProgressIndicator(
+                    minHeight: 2,
+                    semanticsLabel: 'Đang chuẩn bị phát',
+                  ),
+                if ((_music.snapshot.accountError ?? _music.error)
+                    case final error?)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: LiquidGlassCard(
+                      borderRadius: 13,
+                      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+                      borderColor: context.palette.border,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                error,
+                                style: const TextStyle(fontSize: 12.5),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Đóng thông báo',
+                            onPressed: _music.snapshot.accountError == null
+                                ? _music.clearError
+                                : _music.clearAccountError,
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: SafeArea(
+                    top: false,
+                    bottom: isLandscape,
+                    child: isLandscape
+                        ? Column(
+                            children: [
+                              Expanded(
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    RepaintBoundary(
+                                      child: GlassNavigationBar(
+                                        selectedIndex: _tab,
+                                        onDestinationSelected: _select,
+                                        axis: Axis.vertical,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: _AnimatedTabStack(
+                                        index: _tab,
+                                        children: pages,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              buildMiniPlayerSlot(),
+                            ],
+                          )
+                        : _AnimatedTabStack(index: _tab, children: pages),
+                  ),
+                ),
+              ],
+            ),
+            bottomNavigationBar: isLandscape
+                ? null
+                : SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          buildMiniPlayerSlot(),
+                          RepaintBoundary(
+                            child: GlassNavigationBar(
+                              selectedIndex: _tab,
+                              onDestinationSelected: _select,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
           ),
-        ),
+        ],
       );
     },
   );
@@ -710,10 +751,12 @@ class GlassNavigationBar extends StatelessWidget {
     super.key,
     required this.selectedIndex,
     required this.onDestinationSelected,
+    this.axis = Axis.horizontal,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
+  final Axis axis;
 
   static const items = [
     (Icons.home_outlined, Icons.home_rounded, 'Trang chủ'),
@@ -728,16 +771,94 @@ class GlassNavigationBar extends StatelessWidget {
     final palette = context.palette;
     final light = Theme.of(context).brightness == Brightness.light;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final unselected = light ? palette.muted : const Color(0xffa7a9bb);
+    final unselected = palette.muted;
+    final selectedFg = light ? palette.action : Colors.white;
+    final cardGradient = light
+        ? palette.surfaceGradient
+        : const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xdc16171c), Color(0xeb0d0e12)],
+          );
+    final cardBorder = light ? palette.border : const Color(0x20ffffff);
+
+    if (axis == Axis.vertical) {
+      return Material(
+        color: light
+            ? palette.surface.withValues(alpha: 0.78)
+            : const Color(0xb80b0c10),
+        child: Container(
+          width: 64,
+          decoration: BoxDecoration(
+            border: Border(right: BorderSide(color: cardBorder)),
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (index, item) in items.indexed)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        bottom: index == items.length - 1 ? 0 : 6,
+                      ),
+                      child: Semantics(
+                        button: true,
+                        selected: selectedIndex == index,
+                        label: item.$3,
+                        child: Tooltip(
+                          message: item.$3,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => onDestinationSelected(index),
+                            child: AnimatedContainer(
+                              duration: disableAnimations
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 180),
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                color: selectedIndex == index
+                                    ? (light
+                                          ? palette.selection
+                                          : const Color(0x22ffffff))
+                                    : Colors.transparent,
+                                border: Border.all(
+                                  color: selectedIndex == index
+                                      ? (light
+                                            ? palette.border
+                                            : const Color(0x30ffffff))
+                                      : Colors.transparent,
+                                ),
+                              ),
+                              child: Icon(
+                                selectedIndex == index ? item.$2 : item.$1,
+                                size: 21,
+                                color: selectedIndex == index
+                                    ? selectedFg
+                                    : unselected,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return LiquidGlassCard(
       borderRadius: 23,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
-      gradient: light ? palette.surfaceGradient : const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xd9272a39), Color(0xed191d29)],
-      ),
-      borderColor: light ? palette.border : const Color(0x28bfc8e4),
+      gradient: cardGradient,
+      borderColor: cardBorder,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 58),
         child: Row(
@@ -760,18 +881,16 @@ class GlassNavigationBar extends StatelessWidget {
                         height: 31,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(20),
-                          color: light && selectedIndex == index ? palette.selection : null,
-                          gradient: !light && selectedIndex == index
-                              ? const LinearGradient(
-                                  colors: [
-                                    Color(0x38c1a4e0),
-                                    Color(0x20b2a3d5),
-                                  ],
-                                )
-                              : null,
+                          color: selectedIndex == index
+                              ? (light
+                                    ? palette.selection
+                                    : const Color(0x22ffffff))
+                              : Colors.transparent,
                           border: Border.all(
                             color: selectedIndex == index
-                                ? (light ? palette.border : const Color(0x40c1ade5))
+                                ? (light
+                                      ? palette.border
+                                      : const Color(0x36ffffff))
                                 : Colors.transparent,
                           ),
                         ),
@@ -779,7 +898,7 @@ class GlassNavigationBar extends StatelessWidget {
                           selectedIndex == index ? item.$2 : item.$1,
                           size: 20,
                           color: selectedIndex == index
-                              ? (light ? palette.action : const Color(0xffe7dcfa))
+                              ? selectedFg
                               : unselected,
                         ),
                       ),
@@ -794,7 +913,7 @@ class GlassNavigationBar extends StatelessWidget {
                               ? FontWeight.w700
                               : FontWeight.w500,
                           color: selectedIndex == index
-                              ? (light ? palette.action : const Color(0xffd4c4e8))
+                              ? selectedFg
                               : unselected,
                         ),
                       ),

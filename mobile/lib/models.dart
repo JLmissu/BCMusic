@@ -369,6 +369,10 @@ class AppPreferences {
     this.shuffle = false,
     this.downloadQuality = 'standard',
     this.crossfade = false,
+    this.backgroundMode = 'dynamic',
+    this.wallpaperPath = '',
+    this.wallpaperBlur = 16,
+    this.wallpaperDim = 46,
   });
 
   final bool light, motion;
@@ -378,13 +382,37 @@ class AppPreferences {
   final bool shuffle;
   final String downloadQuality;
   final bool crossfade;
+  final String backgroundMode;
+  final String wallpaperPath;
+  final int wallpaperBlur;
+  final int wallpaperDim;
   static const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
   static const downloadQualities = ['economy', 'standard', 'high'];
+  static const backgroundModes = ['dynamic', 'custom', 'off'];
+
+  bool get hasCustomWallpaper =>
+      backgroundMode == 'custom' && wallpaperPath.isNotEmpty;
+
+  Map<String, Object> toMap() => {
+    'light': light,
+    'volume': volume,
+    'speed': speed,
+    'motion': motion,
+    'repeatMode': repeatMode,
+    'shuffle': shuffle,
+    'downloadQuality': downloadQuality,
+    'crossfade': crossfade,
+    'backgroundMode': backgroundMode,
+    'wallpaperPath': wallpaperPath,
+    'wallpaperBlur': wallpaperBlur,
+    'wallpaperDim': wallpaperDim,
+  };
 
   factory AppPreferences.fromMap(Map<Object?, Object?> data) {
     final speed = (data['speed'] as num?)?.toDouble();
     final repeat = data['repeatMode'] as String?;
     final quality = data['downloadQuality'] as String?;
+    final bgMode = data['backgroundMode'] as String?;
     return AppPreferences(
       light: data['light'] == true,
       volume: ((data['volume'] as num?)?.toInt() ?? 100).clamp(0, 100),
@@ -394,6 +422,10 @@ class AppPreferences {
       shuffle: data['shuffle'] == true,
       downloadQuality: downloadQualities.contains(quality) ? quality! : 'standard',
       crossfade: data['crossfade'] == true,
+      backgroundMode: backgroundModes.contains(bgMode) ? bgMode! : 'dynamic',
+      wallpaperPath: (data['wallpaperPath'] as String? ?? '').trim(),
+      wallpaperBlur: ((data['wallpaperBlur'] as num?)?.toInt() ?? 16).clamp(0, 40),
+      wallpaperDim: ((data['wallpaperDim'] as num?)?.toInt() ?? 46).clamp(0, 80),
     );
   }
 }

@@ -8,7 +8,7 @@ import 'storage_summary.dart';
 const _sectionStyle = TextStyle(
   fontSize: 9.5,
   letterSpacing: 1.8,
-  color: Color(0xff8f84a9),
+  color: Color(0xffa1a1aa),
   fontWeight: FontWeight.w600,
 );
 

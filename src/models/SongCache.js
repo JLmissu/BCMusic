@@ -57,7 +57,8 @@ const SongCacheSchema = new mongoose.Schema({
   },
 });
 
-// TTL index: MongoDB will automatically delete documents 1 hour after cachedAt
-SongCacheSchema.index({ cachedAt: 1 }, { expireAfterSeconds: 3600 });
+// Keep cached entries for 7 days in MongoDB so stale fallback survives temporary YouTube quota/outage windows.
+export const SONG_CACHE_STALE_TTL_SECONDS = 7 * 24 * 60 * 60;
+SongCacheSchema.index({ cachedAt: 1 }, { expireAfterSeconds: SONG_CACHE_STALE_TTL_SECONDS });
 
 export default mongoose.models.SongCache || mongoose.model('SongCache', SongCacheSchema);

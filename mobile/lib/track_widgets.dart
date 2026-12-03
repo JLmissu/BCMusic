@@ -4,13 +4,86 @@ import 'app_theme.dart';
 import 'models.dart';
 import 'platform_io.dart';
 
-class TrackArtwork extends StatelessWidget {
-  const TrackArtwork({super.key, this.path, this.url, this.size = 56});
+const _youtubeThumbHosts = {
+  'i.ytimg.com',
+  'i1.ytimg.com',
+  'i2.ytimg.com',
+  'i3.ytimg.com',
+  'i4.ytimg.com',
+  'img.youtube.com',
+};
+
+final _letterboxedYouTubePath = RegExp(
+  r'/(?:hqdefault|sddefault|default)\.(?:jpg|webp)$',
+  caseSensitive: false,
+);
+
+final _upgradeableYouTubePath = RegExp(
+  r'^(/vi/[A-Za-z0-9_-]{11}/)(?:hqdefault|mqdefault|sddefault|default)\.(jpg|webp)$',
+  caseSensitive: false,
+);
+
+bool isLetterboxedYouTubeThumbnail(String? url) {
+  if (url == null || !url.startsWith('https://')) return false;
+  final uri = Uri.tryParse(url);
+  if (uri == null || !_youtubeThumbHosts.contains(uri.host)) return false;
+  return _letterboxedYouTubePath.hasMatch(uri.path);
+}
+
+List<String> highResYouTubeCandidates(String? url) {
+  if (url == null || url.trim().isEmpty) return const [];
+  final uri = Uri.tryParse(url);
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.userInfo.isNotEmpty ||
+      (uri.hasPort && uri.port != 443) ||
+      !_youtubeThumbHosts.contains(uri.host)) {
+    return [url];
+  }
+  final match = _upgradeableYouTubePath.firstMatch(uri.path);
+  if (match == null) return [url];
+  final prefix = match.group(1)!;
+  final ext = match.group(2)!;
+  final origin = '${uri.scheme}://${uri.host}';
+  final ordered = <String>[
+    '$origin${prefix}maxresdefault.$ext',
+    '$origin${prefix}sddefault.$ext',
+    url,
+  ];
+  return ordered.toSet().toList(growable: false);
+}
+
+class TrackArtwork extends StatefulWidget {
+  const TrackArtwork({
+    super.key,
+    this.path,
+    this.url,
+    this.size = 56,
+    this.upgradeHighRes = false,
+  });
   final String? path, url;
   final double size;
+  final bool upgradeHighRes;
+
+  @override
+  State<TrackArtwork> createState() => _TrackArtworkState();
+}
+
+class _TrackArtworkState extends State<TrackArtwork> {
+  int _candidateIndex = 0;
+
+  @override
+  void didUpdateWidget(covariant TrackArtwork oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url ||
+        oldWidget.upgradeHighRes != widget.upgradeHighRes) {
+      _candidateIndex = 0;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final size = widget.size;
     final placeholder = Container(
       width: size,
       height: size,
@@ -18,26 +91,71 @@ class TrackArtwork extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xff3a2b55), Color(0xff252136)],
+          colors: [Color(0xff23242b), Color(0xff14151a)],
         ),
       ),
       child: Icon(
         Icons.music_note_rounded,
-        color: const Color(0xffd5c8fc),
+        color: const Color(0xffa1a1aa),
         size: size * .44,
       ),
     );
-    final uri = Uri.tryParse(url ?? '');
+
+    final useUpgrade = widget.upgradeHighRes || size >= 140;
+    final candidates = useUpgrade
+        ? highResYouTubeCandidates(widget.url)
+        : (widget.url != null && widget.url!.isNotEmpty
+              ? [widget.url!]
+              : const <String>[]);
+    final activeUrl = candidates.isEmpty
+        ? null
+        : candidates[_candidateIndex.clamp(0, candidates.length - 1)];
+
+    final uri = Uri.tryParse(activeUrl ?? '');
     final hasArtworkUrl =
         uri != null &&
         uri.scheme == 'https' &&
         uri.userInfo.isEmpty &&
         (!uri.hasPort || uri.port == 443) &&
-        (uri.host == 'i.ytimg.com' || uri.host.endsWith('.sndcdn.com'));
+        (_youtubeThumbHosts.contains(uri.host) ||
+            uri.host.endsWith('.sndcdn.com'));
 
+    final maxDecode = size >= 140 ? 1024 : 512;
     final decodeWidth = (size * MediaQuery.devicePixelRatioOf(context))
         .round()
-        .clamp(48, 512);
+        .clamp(48, maxDecode);
+
+    Widget? image = localArtwork(
+      widget.path,
+      size: size,
+      cacheWidth: decodeWidth,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => placeholder,
+    );
+    if (image == null && hasArtworkUrl) {
+      final netImg = Image.network(
+        uri.toString(),
+        width: size,
+        height: size,
+        cacheWidth: decodeWidth,
+        gaplessPlayback: true,
+        fit: BoxFit.cover,
+        filterQuality: size >= 140 ? FilterQuality.medium : FilterQuality.low,
+        errorBuilder: (_, _, _) {
+          if (_candidateIndex + 1 < candidates.length) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                setState(() => _candidateIndex += 1);
+              }
+            });
+          }
+          return placeholder;
+        },
+      );
+      image = isLetterboxedYouTubeThumbnail(activeUrl)
+          ? Transform.scale(scale: 1.36, child: netImg)
+          : netImg;
+    }
 
     return Container(
       width: size,
@@ -48,24 +166,7 @@ class TrackArtwork extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(size > 80 ? 17 : 9),
-        child: localArtwork(
-              path,
-              size: size,
-              cacheWidth: decodeWidth,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => placeholder,
-            ) ??
-            (hasArtworkUrl
-                ? Image.network(
-                    uri.toString(),
-                    width: size,
-                    height: size,
-                    cacheWidth: decodeWidth,
-                    gaplessPlayback: true,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => placeholder,
-                  )
-                : placeholder),
+        child: image ?? placeholder,
       ),
     );
   }
@@ -101,11 +202,11 @@ class PreviewCard extends StatelessWidget {
                 children: [
                   Text(
                     track.provider == 'youtube' ? 'YOUTUBE' : 'SOUNDCLOUD',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 9.5,
                       letterSpacing: 1.5,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xffc2abf3),
+                      color: context.palette.muted,
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -291,184 +392,187 @@ class TrackTile extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Material(
-      color: selected ? const Color(0x24a38cc5) : const Color(0x88191d28),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: selected ? const Color(0x40c2a6de) : const Color(0x12ffffff),
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final light = Theme.of(context).brightness == Brightness.light;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: selected
+            ? (light ? palette.selection : const Color(0x1fffffff))
+            : (light ? palette.surface : const Color(0xa814151a)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected
+                ? (light ? palette.action.withValues(alpha: 0.35) : const Color(0x38ffffff))
+                : palette.border,
+          ),
         ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: track.isReady ? onPlay : null,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      TrackArtwork(
-                        path: track.artworkPath,
-                        url: track.artworkUrl,
-                        size: 46,
-                      ),
-                      if (selected)
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: Colors.black45,
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                          child: const Center(
-                            child: EqualizerBars(active: true, size: 16),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: track.isReady ? onPlay : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Stack(
+                      alignment: Alignment.center,
                       children: [
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: selected
-                                ? const Color(0xffc9b6f0)
-                                : context.palette.text,
-                          ),
+                        TrackArtwork(
+                          path: track.artworkPath,
+                          url: track.artworkUrl,
+                          size: 46,
                         ),
-                        if (track.artist.isNotEmpty) ...[
-                          const SizedBox(height: 3),
+                        if (selected)
+                          Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: Colors.black54,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: const Center(
+                              child: EqualizerBars(active: true, size: 16),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            track.artist,
+                            track.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11.5,
-                              color: context.palette.muted,
+                              fontSize: 13.5,
+                              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                              color: selected ? palette.action : palette.text,
                             ),
                           ),
-                        ],
-                        const SizedBox(height: 5),
-                        // .download-label trong App.tsx
-                        Row(
-                          children: [
-                            Icon(
-                              track.isReady
-                                  ? Icons.check_rounded
-                                  : (track.provider == 'youtube'
-                                        ? Icons.smart_display_rounded
-                                        : Icons.cloud_outlined),
-                              size: 12,
-                              color: track.status == 'failed'
-                                  ? Theme.of(context).colorScheme.error
-                                  : const Color(0xffb8a1cb),
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                _status,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: track.status == 'failed'
-                                      ? Theme.of(context).colorScheme.error
-                                      : const Color(0xffb8a1cb),
-                                ),
+                          if (track.artist.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              track.artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: palette.muted,
                               ),
                             ),
                           ],
+                          const SizedBox(height: 5),
+                          Row(
+                            children: [
+                              Icon(
+                                track.isReady
+                                    ? Icons.check_rounded
+                                    : (track.provider == 'youtube'
+                                          ? Icons.smart_display_rounded
+                                          : Icons.cloud_outlined),
+                                size: 12,
+                                color: track.status == 'failed'
+                                    ? Theme.of(context).colorScheme.error
+                                    : palette.muted,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  _status,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: track.status == 'failed'
+                                        ? Theme.of(context).colorScheme.error
+                                        : palette.muted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (busy)
+                      const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    else if (track.isReady)
+                      IconButton(
+                        tooltip: 'Phát ${track.title}',
+                        onPressed: onPlay,
+                        icon: Icon(
+                          selected
+                              ? Icons.pause_circle_filled_rounded
+                              : Icons.play_arrow_rounded,
+                          color: selected ? palette.action : palette.text,
+                        ),
+                      )
+                    else if (!track.isActive && track.status != 'removing')
+                      IconButton(
+                        tooltip: 'Thử tải lại ${track.title}',
+                        onPressed: onRetry,
+                        icon: const Icon(Icons.refresh_rounded),
+                      ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Tùy chọn ${track.title}',
+                      enabled: !busy,
+                      icon: Icon(
+                        Icons.more_horiz_rounded,
+                        color: palette.muted,
+                      ),
+                      onSelected: (action) {
+                        if (action == 'playlist') {
+                          onAddToPlaylist?.call();
+                        } else {
+                          onRemove();
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        if (onAddToPlaylist != null)
+                          const PopupMenuItem(
+                            value: 'playlist',
+                            child: Text('Thêm vào playlist'),
+                          ),
+                        PopupMenuItem(
+                          value: 'remove',
+                          child: Text(
+                            track.isReady ? 'Xóa bản tải' : 'Hủy / xóa bản tải',
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  if (busy)
-                    const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    )
-                  else if (track.isReady)
-                    IconButton(
-                      tooltip: 'Phát ${track.title}',
-                      onPressed: onPlay,
-                      icon: Icon(
-                        selected
-                            ? Icons.pause_circle_filled_rounded
-                            : Icons.play_arrow_rounded,
-                        color: selected
-                            ? const Color(0xffc9b6f0)
-                            : context.palette.text,
-                      ),
-                    )
-                  else if (!track.isActive && track.status != 'removing')
-                    IconButton(
-                      tooltip: 'Thử tải lại ${track.title}',
-                      onPressed: onRetry,
-                      icon: const Icon(Icons.refresh_rounded),
+                  ],
+                ),
+                if (track.status == 'downloading') ...[
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: track.progress,
+                      minHeight: 3,
+                      backgroundColor: palette.border,
+                      color: palette.action,
                     ),
-                  PopupMenuButton<String>(
-                    tooltip: 'Tùy chọn ${track.title}',
-                    enabled: !busy,
-                    icon: const Icon(
-                      Icons.more_horiz_rounded,
-                      color: Color(0xff8e849e),
-                    ),
-                    onSelected: (action) {
-                      if (action == 'playlist') {
-                        onAddToPlaylist?.call();
-                      } else {
-                        onRemove();
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      if (onAddToPlaylist != null)
-                        const PopupMenuItem(
-                          value: 'playlist',
-                          child: Text('Thêm vào playlist'),
-                        ),
-                      PopupMenuItem(
-                        value: 'remove',
-                        child: Text(
-                          track.isReady ? 'Xóa bản tải' : 'Hủy / xóa bản tải',
-                        ),
-                      ),
-                    ],
                   ),
                 ],
-              ),
-              if (track.status == 'downloading') ...[
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: track.progress,
-                    minHeight: 3,
-                    backgroundColor: const Color(0x18ffffff),
-                    color: const Color(0xffc2abf3),
-                  ),
-                ),
               ],
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -54,6 +54,7 @@ void main() {
   final controller = MusicController(_PreviewPlatform());
   unawaited(
     controller.initialize().then((_) async {
+      await controller.refreshFavorites();
       await controller.playSource(
         _songs.first.sourceUrl,
         queue: _songs.map((song) => song.sourceUrl),
@@ -71,7 +72,7 @@ void main() {
   runApp(
     BCMusicApp(
       controller: controller,
-      phonePreview: true,
+      phonePreview: false,
       showSplash: true,
       discovery: DiscoveryController(_PreviewDiscovery()),
     ),
@@ -117,6 +118,9 @@ class _PreviewPlatform extends AndroidMusicPlatform {
 
   @override
   Stream<List<double>> get spectrum => _previewSpectrum;
+
+  @override
+  Stream<PlaybackProgress> get progressEvents => const Stream.empty();
 
   late final Stream<List<double>> _previewSpectrum = Stream.multi((stream) {
     const samples = [
@@ -664,14 +668,9 @@ class _PreviewPlatform extends AndroidMusicPlatform {
   Future<void> setRepeatMode(String mode) async {
     _repeatMode = mode;
     _preferences = AppPreferences.fromMap({
-      'light': _preferences.light,
-      'volume': _preferences.volume,
-      'speed': _preferences.speed,
-      'motion': _preferences.motion,
+      ..._preferences.toMap(),
       'repeatMode': _repeatMode,
       'shuffle': _shuffle,
-      'downloadQuality': _preferences.downloadQuality,
-      'crossfade': _preferences.crossfade,
     });
     _updates.add(_state);
   }
@@ -680,14 +679,9 @@ class _PreviewPlatform extends AndroidMusicPlatform {
   Future<void> setShuffle(bool enabled) async {
     _shuffle = enabled;
     _preferences = AppPreferences.fromMap({
-      'light': _preferences.light,
-      'volume': _preferences.volume,
-      'speed': _preferences.speed,
-      'motion': _preferences.motion,
+      ..._preferences.toMap(),
       'repeatMode': _repeatMode,
       'shuffle': _shuffle,
-      'downloadQuality': _preferences.downloadQuality,
-      'crossfade': _preferences.crossfade,
     });
     _updates.add(_state);
   }
@@ -707,15 +701,30 @@ class _PreviewPlatform extends AndroidMusicPlatform {
   @override
   Future<void> updatePreferences(Map<String, Object> changes) async {
     _preferences = AppPreferences.fromMap({
-      'light': _preferences.light,
-      'volume': _preferences.volume,
-      'speed': _preferences.speed,
-      'motion': _preferences.motion,
-      'repeatMode': _preferences.repeatMode,
-      'shuffle': _preferences.shuffle,
-      'downloadQuality': _preferences.downloadQuality,
-      'crossfade': _preferences.crossfade,
+      ..._preferences.toMap(),
       ...changes,
+    });
+    _updates.add(_state);
+  }
+
+  @override
+  Future<String?> pickWallpaperImage() async {
+    const samplePath = 'preview_wallpaper.jpg';
+    _preferences = AppPreferences.fromMap({
+      ..._preferences.toMap(),
+      'backgroundMode': 'custom',
+      'wallpaperPath': samplePath,
+    });
+    _updates.add(_state);
+    return samplePath;
+  }
+
+  @override
+  Future<void> clearWallpaperImage() async {
+    _preferences = AppPreferences.fromMap({
+      ..._preferences.toMap(),
+      'backgroundMode': 'dynamic',
+      'wallpaperPath': '',
     });
     _updates.add(_state);
   }

@@ -1,6 +1,9 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
+import 'models.dart';
+import 'platform_io.dart';
+
 class AppPalette {
   const AppPalette({
     required this.background,
@@ -31,31 +34,31 @@ class AppPalette {
     colors: [surface, raised],
   );
 
-  // Chuẩn bảng màu từ index.css (.app, .glass, .primary-button, .chip.selected)
+  // Monochrome Graphite palette synced with BCMusic web
   static const dark = AppPalette(
-    background: Color(0xff0b0d14),
-    surface: Color(0xff161a25),
-    raised: Color(0xff202231),
-    border: Color(0x28c1c7ed),
-    text: Color(0xfff4f5fa),
-    muted: Color(0xff8e849e),
-    action: Color(0xffd6cafa),
-    onAction: Color(0xff211a31),
-    selection: Color(0x2ba58bb3),
-    pink: Color(0xffc2abf3),
+    background: Color(0xff09090b),
+    surface: Color(0xff141418),
+    raised: Color(0xff1d1e24),
+    border: Color(0x22ffffff),
+    text: Color(0xfffafafa),
+    muted: Color(0xffa1a1aa),
+    action: Color(0xffffffff),
+    onAction: Color(0xff09090b),
+    selection: Color(0x28ffffff),
+    pink: Color(0xffffffff),
   );
 
   static const light = AppPalette(
-    background: Color(0xfff6f7fb),
+    background: Color(0xfffafafa),
     surface: Colors.white,
-    raised: Color(0xffedf0f7),
-    border: Color(0xffd8dee8),
-    text: Color(0xff172033),
-    muted: Color(0xff58677e),
-    action: Color(0xff6f4ca8),
+    raised: Color(0xfff1f1f4),
+    border: Color(0x2018181b),
+    text: Color(0xff111113),
+    muted: Color(0xff52525b),
+    action: Color(0xff111113),
     onAction: Colors.white,
-    selection: Color(0xffece6f8),
-    pink: Color(0xff6f4ca8),
+    selection: Color(0xffe4e4e7),
+    pink: Color(0xff111113),
   );
 }
 
@@ -70,11 +73,11 @@ ButtonStyle playButtonStyle(BuildContext context) {
   return ButtonStyle(
     backgroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return null;
-      return isLight ? const Color(0xff211a31) : const Color(0xffd9ccf6);
+      return isLight ? const Color(0xff111113) : Colors.white;
     }),
     foregroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return null;
-      return isLight ? Colors.white : const Color(0xff211a31);
+      return isLight ? Colors.white : const Color(0xff09090b);
     }),
     overlayColor: const WidgetStatePropertyAll(Color(0x24ffffff)),
     elevation: const WidgetStatePropertyAll(0),
@@ -91,10 +94,10 @@ ThemeData bcmusicTheme({bool light = false}) {
     fontFamily: 'BeVietnamPro',
     scaffoldBackgroundColor: colors.background,
     colorScheme: ColorScheme.fromSeed(
-      seedColor: colors.pink,
+      seedColor: colors.action,
       brightness: brightness,
     ).copyWith(
-      primary: colors.pink,
+      primary: colors.action,
       onPrimary: colors.onAction,
       surface: colors.surface,
       onSurface: colors.text,
@@ -107,7 +110,7 @@ ThemeData bcmusicTheme({bool light = false}) {
       foregroundColor: colors.text,
     ),
     cardTheme: CardThemeData(
-      color: colors.surface.withValues(alpha: 0.72),
+      color: colors.surface.withValues(alpha: 0.76),
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
@@ -115,36 +118,39 @@ ThemeData bcmusicTheme({bool light = false}) {
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: light ? colors.surface : const Color(0xff171b27),
+      backgroundColor: light ? colors.surface : const Color(0xff111216),
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(27)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
     ),
     dividerColor: colors.border,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: colors.raised.withValues(alpha: 0.65),
+      fillColor: colors.raised.withValues(alpha: 0.72),
       hintStyle: TextStyle(color: colors.muted, fontSize: 13),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide(color: colors.border),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide(color: colors.border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: Color(0x88c2abf3), width: 1.2),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(
+          color: light ? const Color(0x70111113) : const Color(0x88ffffff),
+          width: 1.2,
+        ),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: const Color(0xffd9ccf6),
-        foregroundColor: const Color(0xff211a31),
+        backgroundColor: colors.action,
+        foregroundColor: colors.onAction,
         minimumSize: const Size(48, 46),
         shape: const StadiumBorder(),
         textStyle: const TextStyle(
@@ -158,8 +164,8 @@ ThemeData bcmusicTheme({bool light = false}) {
       style: IconButton.styleFrom(minimumSize: const Size(40, 40)),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: const Color(0xa1191c27),
-      selectedColor: const Color(0x38a58bb3),
+      backgroundColor: light ? colors.raised : const Color(0xb314151a),
+      selectedColor: colors.selection,
       side: BorderSide(color: colors.border),
       shape: const StadiumBorder(),
       labelStyle: TextStyle(
@@ -174,11 +180,11 @@ ThemeData bcmusicTheme({bool light = false}) {
         fontWeight: FontWeight.w700,
         fontSize: 12,
       ),
-      checkmarkColor: colors.pink,
+      checkmarkColor: colors.action,
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.transparent,
-      indicatorColor: const Color(0x33c1a4e0),
+      indicatorColor: colors.selection,
       height: 70,
       labelTextStyle: const WidgetStatePropertyAll(
         TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
@@ -382,13 +388,13 @@ class LiquidGlassCard extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xe8252738),
-                    Color(0xf2161a25),
-                    Color(0xf21c1f2a),
+                    Color(0xd9191a20),
+                    Color(0xe8111217),
+                    Color(0xee15161c),
                   ],
                 ),
             border: Border.all(
-              color: borderColor ?? const Color(0x24c1c7ed),
+              color: borderColor ?? const Color(0x22ffffff),
             ),
           ),
           child: child,
@@ -401,7 +407,7 @@ class LiquidGlassCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(borderRadius),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x2e000000),
+            color: Color(0x33000000),
             blurRadius: 16,
             offset: Offset(0, 8),
           ),
@@ -420,12 +426,182 @@ class LiquidGlassCard extends StatelessWidget {
   }
 }
 
-/// Biểu tượng sóng nhạc Equalizer giống `<Eq />` trong App.tsx
+/// Global Dynamic Background & Custom Wallpaper layer shared across AppShell and NowPlaying.
+class AppBackdrop extends StatelessWidget {
+  const AppBackdrop({
+    super.key,
+    required this.preferences,
+    this.artworkPath,
+    this.artworkUrl,
+    this.forPlayer = false,
+  });
+
+  final AppPreferences preferences;
+  final String? artworkPath;
+  final String? artworkUrl;
+  final bool forPlayer;
+
+  static Widget? _dynamicArtwork(String? path, String? url) {
+    final local = localArtwork(
+      path,
+      cacheWidth: 96,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
+    if (local != null) return local;
+    if (url == null || url.isEmpty) return null;
+    final uri = Uri.tryParse(url);
+    final allowed =
+        uri != null &&
+        uri.scheme == 'https' &&
+        uri.userInfo.isEmpty &&
+        (!uri.hasPort || uri.port == 443) &&
+        (uri.host == 'i.ytimg.com' ||
+            uri.host == 'img.youtube.com' ||
+            uri.host.endsWith('.sndcdn.com'));
+    if (!allowed) return null;
+    return Image.network(
+      uri.toString(),
+      cacheWidth: 96,
+      gaplessPlayback: true,
+      fit: BoxFit.cover,
+      alignment: Alignment.center,
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final light = !forPlayer && Theme.of(context).brightness == Brightness.light;
+    final baseColor = light ? AppPalette.light.background : AppPalette.dark.background;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final mode = preferences.backgroundMode;
+
+    if (mode == 'off') {
+      return ColoredBox(color: baseColor, child: const SizedBox.expand());
+    }
+
+    if (preferences.hasCustomWallpaper) {
+      final wallpaper = localArtwork(
+        preferences.wallpaperPath,
+        cacheWidth: 1600,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => ColoredBox(color: baseColor),
+      );
+      if (wallpaper != null) {
+        final blur = preferences.wallpaperBlur.toDouble();
+        final dimAlpha = (preferences.wallpaperDim / 100.0).clamp(0.0, 0.85);
+        Widget visual = SizedBox.expand(child: wallpaper);
+        if (blur > 0) {
+          visual = RepaintBoundary(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(
+                sigmaX: blur,
+                sigmaY: blur,
+                tileMode: TileMode.mirror,
+              ),
+              child: Transform.scale(
+                scale: 1.0 + blur * 0.004,
+                child: visual,
+              ),
+            ),
+          );
+        }
+        return ColoredBox(
+          color: baseColor,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ClipRect(child: visual),
+              if (dimAlpha > 0)
+                ColoredBox(
+                  color: (light ? Colors.white : Colors.black).withValues(
+                    alpha: light ? (dimAlpha * 0.85) : dimAlpha,
+                  ),
+                ),
+            ],
+          ),
+        );
+      }
+    }
+
+    // Dynamic album-art backdrop (preserves RepaintBoundary + sigma 24 + cacheWidth 96 smoothness contract)
+    final image = _dynamicArtwork(artworkPath, artworkUrl);
+    final dynamicLayer = image == null
+        ? const SizedBox.expand()
+        : RepaintBoundary(
+            child: SizedBox.expand(
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(
+                  sigmaX: 24,
+                  sigmaY: 24,
+                  tileMode: TileMode.mirror,
+                ),
+                child: Transform.scale(
+                  scale: 1.25,
+                  child: Opacity(opacity: forPlayer ? 0.72 : 0.48, child: image),
+                ),
+              ),
+            ),
+          );
+
+    return ColoredBox(
+      color: baseColor,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRect(
+            child: AnimatedSwitcher(
+              duration: disableAnimations
+                  ? Duration.zero
+                  : const Duration(milliseconds: 600),
+              child: KeyedSubtree(
+                key: ValueKey(artworkPath ?? artworkUrl ?? 'empty'),
+                child: dynamicLayer,
+              ),
+            ),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: light
+                    ? const [Color(0xccf7f7f9), Color(0xebfafafa)]
+                    : forPlayer
+                        ? const [
+                            Color(0x4a09090b),
+                            Color(0x8809090b),
+                            Color(0xc809090b),
+                          ]
+                        : const [
+                            Color(0x7809090b),
+                            Color(0xa809090b),
+                            Color(0xd909090b),
+                          ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Breakpoint shared by AppShell, SettingsScreen, and Now Playing.
+/// Activates the 2-column web layout on landscape phones/tablets while keeping
+/// square-ish desktop/test viewports (like 800x600) in portrait layout.
+bool isLandscapeLayout(Size viewport) =>
+    viewport.width >= 600 &&
+    viewport.height > 0 &&
+    viewport.width / viewport.height >= 1.45;
+
+/// Biểu tượng sóng nhạc Equalizer giống `<Eq />`
 class EqualizerBars extends StatelessWidget {
   const EqualizerBars({
     super.key,
     this.active = true,
-    this.color = const Color(0xffc5b3e9),
+    this.color = const Color(0xffffffff),
     this.size = 18,
   });
 

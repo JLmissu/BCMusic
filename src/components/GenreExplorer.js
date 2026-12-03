@@ -157,8 +157,9 @@ function ExploreSongCard({ song, playlist }) {
 }
 
 /* ── Results panel ────────────────────────────────────── */
-function ExploreResults({ selected, songs, newestSongs, loading }) {
+function ExploreResults({ selected, songs, newestSongs, loading, unavailable }) {
   if (!selected) return null;
+  const unavailableText = 'Nguồn nhạc tạm thời quá tải hoặc đã hết hạn mức trong ngày. Vui lòng thử lại sau.';
 
   return (
     <div style={{
@@ -194,7 +195,9 @@ function ExploreResults({ selected, songs, newestSongs, loading }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12, fontSize: '0.78rem', fontWeight: 700, color: 'var(--app-text)' }}>
               <Eye size={14} />Xem nhiều nhất
             </div>
-            {songs.length === 0
+            {unavailable?.mostViewed ? (
+              <p role="alert" style={{ fontSize: '0.8rem', color: 'var(--muted-text)' }}>{unavailableText}</p>
+            ) : songs.length === 0
               ? <p style={{ fontSize: '0.8rem', color: 'var(--muted-text)' }}>Không có kết quả</p>
               : <MotionList animationKey={songs.map((song) => song.id).join('|')}>
                   {songs.map(s => <ExploreSongCard key={s.id} song={s} playlist={songs} />)}
@@ -206,8 +209,10 @@ function ExploreResults({ selected, songs, newestSongs, loading }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12, fontSize: '0.78rem', fontWeight: 700, color: 'var(--app-text)' }}>
               <Sparkles size={14} />Mới nhất
             </div>
-            {newestSongs.length === 0
-              ? <p style={{ fontSize: '0.8rem', color: '#64748b' }}>Không có kết quả</p>
+            {unavailable?.newest ? (
+              <p role="alert" style={{ fontSize: '0.8rem', color: 'var(--muted-text)' }}>{unavailableText}</p>
+            ) : newestSongs.length === 0
+              ? <p style={{ fontSize: '0.8rem', color: 'var(--muted-text)' }}>Không có kết quả</p>
               : <MotionList animationKey={newestSongs.map((song) => song.id).join('|')}>
                   {newestSongs.map(s => <ExploreSongCard key={s.id} song={s} playlist={newestSongs} />)}
                 </MotionList>
@@ -224,6 +229,7 @@ export default function GenreExplorer() {
   const [selected, setSelected] = useState(null);
   const [songs, setSongs] = useState([]);
   const [newestSongs, setNewestSongs] = useState([]);
+  const [unavailable, setUnavailable] = useState({ mostViewed: false, newest: false });
   const [loading, setLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
   const requestRef = useRef(null);
@@ -236,25 +242,32 @@ export default function GenreExplorer() {
     requestRef.current?.abort();
     if (selected?.key === item.key) {
       setSelected(null); setSongs([]); setNewestSongs([]);
+      setUnavailable({ mostViewed: false, newest: false });
       setLoading(false);
       return;
     }
     const controller = new AbortController();
     requestRef.current = controller;
-    setSelected(item); setSongs([]); setNewestSongs([]); setLoading(true);
+    setSelected(item); setSongs([]); setNewestSongs([]);
+    setUnavailable({ mostViewed: false, newest: false });
+    setLoading(true);
     try {
       const [vRes, nRes] = await Promise.all([
         fetch(`/api/explore?q=${encodeURIComponent(item.query)}&order=viewCount`, { signal: controller.signal }),
         fetch(`/api/explore?q=${encodeURIComponent(item.query)}&order=date`, { signal: controller.signal }),
       ]);
-      if (!vRes.ok || !nRes.ok) throw new Error('Explore failed');
-      const [vData, nData] = await Promise.all([vRes.json(), nRes.json()]);
+      const [vData, nData] = await Promise.all([
+        vRes.ok ? vRes.json() : Promise.resolve(null),
+        nRes.ok ? nRes.json() : Promise.resolve(null),
+      ]);
       if (controller.signal.aborted) return;
-      setSongs(vData.items || []);
-      setNewestSongs(nData.items || []);
+      setSongs(vData?.items || []);
+      setNewestSongs(nData?.items || []);
+      setUnavailable({ mostViewed: !vRes.ok, newest: !nRes.ok });
     } catch {
       if (controller.signal.aborted) return;
       setSongs([]); setNewestSongs([]);
+      setUnavailable({ mostViewed: true, newest: true });
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
@@ -338,6 +351,7 @@ export default function GenreExplorer() {
           songs={songs}
           newestSongs={newestSongs}
           loading={loading}
+          unavailable={unavailable}
         />
 
         {/* Footer */}
