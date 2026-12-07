@@ -98,13 +98,13 @@ class _AccountScreenState extends State<AccountScreen> {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(15),
-                      color: const Color(0x1abda1e4),
-                      border: Border.all(color: const Color(0x28c6ade3)),
+                      borderRadius: BorderRadius.circular(14),
+                      color: context.palette.selection,
+                      border: Border.all(color: context.palette.border),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.person_outline_rounded,
-                      color: Color(0xffc1a6dc),
+                      color: context.palette.action,
                     ),
                   ),
                   const Spacer(),
@@ -116,16 +116,6 @@ class _AccountScreenState extends State<AccountScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              const Text(
-                'YOUR PERSONAL MUSIC SPACE',
-                style: TextStyle(
-                  fontSize: 9.5,
-                  letterSpacing: 1.8,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xffac92c1),
-                ),
-              ),
-              const SizedBox(height: 6),
               Text(
                 _register ? 'Đăng ký BCMusic' : 'Đăng nhập BCMusic',
                 style: const TextStyle(
@@ -146,8 +136,8 @@ class _AccountScreenState extends State<AccountScreen> {
               const SizedBox(height: 18),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 46),
-                  side: const BorderSide(color: Color(0x36c2b4dd)),
+                  minimumSize: const Size(48, 48),
+                  side: BorderSide(color: context.palette.border),
                   shape: const StadiumBorder(),
                 ),
                 onPressed: _busy

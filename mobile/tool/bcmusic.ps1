@@ -1,6 +1,7 @@
 param(
     [ValidateSet('build','test','check','android-test','live-test','doctor')][string]$Task = 'build',
-    [string]$LoginUsername = ''
+    [string]$LoginUsername = '',
+    [string]$TargetPlatform = 'android-arm64'
 )
 $ErrorActionPreference = 'Stop'
 $mobileTaskRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -30,6 +31,7 @@ try {
         'build' {
             Invoke-Checked 'flutter' @('pub', 'get')
             $mobileTaskBuildArgs = @('build', 'apk', '--release', '--no-pub')
+            if ($TargetPlatform) { $mobileTaskBuildArgs += @('--target-platform', $TargetPlatform) }
             if ($LoginUsername) { $mobileTaskBuildArgs += "--dart-define=BCMUSIC_LOGIN_USERNAME=$LoginUsername" }
             Invoke-Checked 'flutter' $mobileTaskBuildArgs
         }

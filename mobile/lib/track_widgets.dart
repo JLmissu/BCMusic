@@ -30,6 +30,11 @@ bool isLetterboxedYouTubeThumbnail(String? url) {
   return _letterboxedYouTubePath.hasMatch(uri.path);
 }
 
+final _lowResSoundCloudSize = RegExp(
+  r'-(?:large|small|badge|tiny|mini|t67x67|t120x120|t200x200|t300x300)\.',
+  caseSensitive: false,
+);
+
 List<String> highResYouTubeCandidates(String? url) {
   if (url == null || url.trim().isEmpty) return const [];
   final uri = Uri.tryParse(url);
@@ -60,10 +65,14 @@ class TrackArtwork extends StatefulWidget {
     this.url,
     this.size = 56,
     this.upgradeHighRes = false,
+    this.borderRadius,
+    this.showBorder = true,
   });
   final String? path, url;
   final double size;
   final bool upgradeHighRes;
+  final double? borderRadius;
+  final bool showBorder;
 
   @override
   State<TrackArtwork> createState() => _TrackArtworkState();
@@ -84,29 +93,39 @@ class _TrackArtworkState extends State<TrackArtwork> {
   @override
   Widget build(BuildContext context) {
     final size = widget.size;
+    final palette = context.palette;
+    final light = Theme.of(context).brightness == Brightness.light;
     final placeholder = Container(
       width: size,
       height: size,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xff23242b), Color(0xff14151a)],
+          colors: light
+              ? [palette.raised, palette.selection]
+              : const [Color(0xff23242b), Color(0xff14151a)],
         ),
       ),
       child: Icon(
         Icons.music_note_rounded,
-        color: const Color(0xffa1a1aa),
+        color: palette.muted,
         size: size * .44,
       ),
     );
 
     final useUpgrade = widget.upgradeHighRes || size >= 140;
-    final candidates = useUpgrade
+    final rawCandidates = useUpgrade
         ? highResYouTubeCandidates(widget.url)
         : (widget.url != null && widget.url!.isNotEmpty
               ? [widget.url!]
               : const <String>[]);
+    final candidates = <String>{
+      for (final item in rawCandidates)
+        if (useUpgrade && _lowResSoundCloudSize.hasMatch(item))
+          item.replaceFirst(_lowResSoundCloudSize, '-t500x500.'),
+      ...rawCandidates,
+    }.toList(growable: false);
     final activeUrl = candidates.isEmpty
         ? null
         : candidates[_candidateIndex.clamp(0, candidates.length - 1)];
@@ -120,19 +139,30 @@ class _TrackArtworkState extends State<TrackArtwork> {
         (_youtubeThumbHosts.contains(uri.host) ||
             uri.host.endsWith('.sndcdn.com'));
 
-    final maxDecode = size >= 140 ? 1024 : 512;
-    final decodeWidth = (size * MediaQuery.devicePixelRatioOf(context))
-        .round()
-        .clamp(48, maxDecode);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    // For 16:9 covers cropped with BoxFit.cover into a square, decode width
+    // needs ~2.2x the square edge so the vertical axis stays >= 1:1 native px.
+    final decodeWidth = widget.upgradeHighRes
+        ? (size * dpr * 2.2).round().clamp(640, 1440)
+        : (size * dpr).round().clamp(48, size >= 140 ? 1024 : 512);
+    final quality = widget.upgradeHighRes
+        ? FilterQuality.high
+        : (size >= 140 ? FilterQuality.medium : FilterQuality.low);
 
-    Widget? image = localArtwork(
+    final localImage = localArtwork(
       widget.path,
       size: size,
       cacheWidth: decodeWidth,
       gaplessPlayback: true,
+      filterQuality: quality,
+      isAntiAlias: widget.upgradeHighRes,
       errorBuilder: (_, _, _) => placeholder,
     );
-    if (image == null && hasArtworkUrl) {
+    final fallbackVisual = localImage ?? placeholder;
+    Widget? image = localImage;
+    // On Now Playing (upgradeHighRes), prefer high-res remote artwork over
+    // tiny cached offline thumbnails, showing local art while loading/offline.
+    if (hasArtworkUrl && (image == null || widget.upgradeHighRes)) {
       final netImg = Image.network(
         uri.toString(),
         width: size,
@@ -140,7 +170,12 @@ class _TrackArtworkState extends State<TrackArtwork> {
         cacheWidth: decodeWidth,
         gaplessPlayback: true,
         fit: BoxFit.cover,
-        filterQuality: size >= 140 ? FilterQuality.medium : FilterQuality.low,
+        filterQuality: quality,
+        isAntiAlias: widget.upgradeHighRes,
+        frameBuilder: localImage == null
+            ? null
+            : (_, child, frame, wasSynchronouslyLoaded) =>
+                  wasSynchronouslyLoaded || frame != null ? child : localImage,
         errorBuilder: (_, _, _) {
           if (_candidateIndex + 1 < candidates.length) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -149,7 +184,7 @@ class _TrackArtworkState extends State<TrackArtwork> {
               }
             });
           }
-          return placeholder;
+          return fallbackVisual;
         },
       );
       image = isLetterboxedYouTubeThumbnail(activeUrl)
@@ -157,15 +192,20 @@ class _TrackArtworkState extends State<TrackArtwork> {
           : netImg;
     }
 
+    final radius = widget.borderRadius ?? (size > 80 ? 18.0 : 10.0);
+    final innerRadius = (radius - (widget.showBorder ? 1.0 : 0.0)).clamp(
+      0.0,
+      double.infinity,
+    );
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size > 80 ? 18 : 10),
-        border: Border.all(color: const Color(0x22ffffff)),
+        borderRadius: BorderRadius.circular(radius),
+        border: widget.showBorder ? Border.all(color: palette.border) : null,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(size > 80 ? 17 : 9),
+        borderRadius: BorderRadius.circular(innerRadius),
         child: image ?? placeholder,
       ),
     );
@@ -278,35 +318,41 @@ class PlaylistPreviewCard extends StatelessWidget {
   final VoidCallback onDownload, onClose;
 
   @override
-  Widget build(BuildContext context) => LiquidGlassCard(
-    borderRadius: 18,
-    padding: const EdgeInsets.all(16),
-    gradient: const LinearGradient(
-      begin: Alignment.topRight,
-      end: Alignment.bottomLeft,
-      colors: [Color(0x409c5633), Color(0xaa1a1c29)],
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TrackArtwork(url: playlist.artworkUrl, size: 58),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'SOUNDCLOUD PLAYLIST',
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      letterSpacing: 1.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xffdca27d),
+  Widget build(BuildContext context) {
+    final light = Theme.of(context).brightness == Brightness.light;
+    final palette = context.palette;
+    return LiquidGlassCard(
+      borderRadius: 18,
+      padding: const EdgeInsets.all(16),
+      gradient: light
+          ? palette.surfaceGradient
+          : const LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [Color(0x409c5633), Color(0xee15161c)],
+            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TrackArtwork(url: playlist.artworkUrl, size: 58),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Playlist SoundCloud',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: light
+                            ? const Color(0xff9c5633)
+                            : const Color(0xffdca27d),
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 5),
                   Text(
                     playlist.name,
@@ -343,23 +389,24 @@ class PlaylistPreviewCard extends StatelessWidget {
           style: TextStyle(fontSize: 11.5, color: context.palette.muted),
         ),
         const SizedBox(height: 12),
-        FilledButton.icon(
-          style: playButtonStyle(context),
-          onPressed: busy ? null : onDownload,
-          icon: busy
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.download_rounded, size: 18),
-          label: Text(
-            busy ? 'Đang thêm vào hàng tải…' : 'Tải vào Playlist offline',
+          FilledButton.icon(
+            style: playButtonStyle(context),
+            onPressed: busy ? null : onDownload,
+            icon: busy
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.download_rounded, size: 18),
+            label: Text(
+              busy ? 'Đang thêm vào hàng tải…' : 'Tải vào Playlist offline',
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class TrackTile extends StatelessWidget {

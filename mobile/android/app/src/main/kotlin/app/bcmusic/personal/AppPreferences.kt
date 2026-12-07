@@ -16,6 +16,7 @@ data class AppPreferences(
     val wallpaperPath: String = "",
     val wallpaperBlur: Int = 16,
     val wallpaperDim: Int = 46,
+    val uiScale: Int = 100,
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "light" to light,
@@ -30,6 +31,7 @@ data class AppPreferences(
         "wallpaperPath" to wallpaperPath,
         "wallpaperBlur" to wallpaperBlur,
         "wallpaperDim" to wallpaperDim,
+        "uiScale" to uiScale,
     )
 
     companion object {
@@ -61,6 +63,7 @@ data class AppPreferences(
                 nextWallpaperPath,
                 (values["wallpaperBlur"] as? Number)?.toInt()?.coerceIn(0, 40) ?: defaults.wallpaperBlur,
                 (values["wallpaperDim"] as? Number)?.toInt()?.coerceIn(0, 80) ?: defaults.wallpaperDim,
+                (values["uiScale"] as? Number)?.toInt()?.coerceIn(75, 125) ?: defaults.uiScale,
             )
         }
     }

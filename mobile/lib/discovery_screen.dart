@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
@@ -21,6 +22,21 @@ typedef DiscoverySelection = void Function(
   List<DiscoverySong> queue,
 );
 
+typedef RecentTrackSelection = void Function(
+  OfflineTrack track,
+  List<OfflineTrack> recent,
+);
+
+String greetingForHour(int hour, {String? userName}) {
+  final period = switch (hour) {
+    >= 5 && < 12 => 'Chào buổi sáng',
+    >= 12 && < 18 => 'Chào buổi chiều',
+    _ => 'Chào buổi tối',
+  };
+  final name = userName?.trim() ?? '';
+  return name.isEmpty ? period : '$period, $name';
+}
+
 class DiscoveryScreen extends StatelessWidget {
   const DiscoveryScreen({
     super.key,
@@ -39,6 +55,10 @@ class DiscoveryScreen extends StatelessWidget {
     this.youtubeForYouSections = const [],
     this.onLoadYouTubeForYou,
     this.onRefreshYouTubeForYou,
+    this.userName,
+    this.recentTracks = const [],
+    this.activeTrackId,
+    this.onPlayRecent,
   });
   final DiscoveryController controller;
   final DiscoveryTrackAction onTrackAction;
@@ -52,6 +72,10 @@ class DiscoveryScreen extends StatelessWidget {
   final List<YouTubeForYouSection> youtubeForYouSections;
   final Future<void> Function()? onLoadYouTubeForYou;
   final Future<void> Function()? onRefreshYouTubeForYou;
+  final String? userName;
+  final List<OfflineTrack> recentTracks;
+  final String? activeTrackId;
+  final RecentTrackSelection? onPlayRecent;
 
   static const _defaultYouTubeSections = [
     YouTubeForYouSection(
@@ -98,7 +122,7 @@ class DiscoveryScreen extends StatelessWidget {
       child: CustomScrollView(
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 130),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             sliver: SliverList.list(
               children: [
                 ListeningHero(
@@ -106,11 +130,19 @@ class DiscoveryScreen extends StatelessWidget {
                   discArtwork: discArtwork,
                   isPlaying: isPlaying,
                   spectrum: spectrum,
-                  onPlay: heroSongs.isEmpty
-                      ? null
-                      : () => onPlay(heroSongs.first, heroSongs),
+                  userName: userName,
+                  recentTracks: recentTracks,
+                  fallbackSongs: heroSongs,
+                  activeTrackId: activeTrackId,
+                  onPlayRecent: onPlayRecent,
+                  onPlaySong: onPlay,
+                  onPlay: recentTracks.isNotEmpty && onPlayRecent != null
+                      ? () => onPlayRecent!(recentTracks.first, recentTracks)
+                      : (heroSongs.isEmpty
+                            ? null
+                            : () => onPlay(heroSongs.first, heroSongs)),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 if (!online) ...[
                   TextButton.icon(
                     onPressed: onLibrary,
@@ -140,10 +172,23 @@ class DiscoveryScreen extends StatelessWidget {
                       final starDuration = disableAnimations
                           ? Duration.zero
                           : const Duration(milliseconds: 180);
-                      return ChoiceChip(
+                      final theme = Theme.of(context);
+                      final light = theme.brightness == Brightness.light;
+                      final chipBg = palette.customWallpaper
+                          ? (light
+                                ? const Color(0x4dffffff)
+                                : const Color(0x38121318))
+                          : palette.raised;
+                      final chipSelected = palette.customWallpaper
+                          ? (light
+                                ? const Color(0x99ffffff)
+                                : const Color(0x38ffffff))
+                          : palette.selection;
+                      final chip = ChoiceChip(
                         showCheckmark: false,
-                        backgroundColor: palette.raised,
-                        selectedColor: palette.selection,
+                        backgroundColor: chipBg,
+                        selectedColor: chipSelected,
+                        surfaceTintColor: Colors.transparent,
                         label: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -205,60 +250,51 @@ class DiscoveryScreen extends StatelessWidget {
                           }
                         },
                       );
+                      if (!palette.customWallpaper) return chip;
+                      final transparentChip = Theme(
+                        data: theme.copyWith(
+                          canvasColor: Colors.transparent,
+                          colorScheme: theme.colorScheme.copyWith(
+                            surface: Colors.transparent,
+                          ),
+                        ),
+                        child: chip,
+                      );
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: disableAnimations
+                            ? transparentChip
+                            : BackdropFilter(
+                                filter: ImageFilter.blur(
+                                  sigmaX: 14,
+                                  sigmaY: 14,
+                                ),
+                                child: transparentChip,
+                              ),
+                      );
                     },
                   ),
                 ),
                 const SizedBox(height: 22),
                 if (showForYou)
                   for (final entry in forYouSections) ...[
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
                       children: [
-                        Text(
-                          entry.eyebrow,
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            letterSpacing: 1.6,
-                            fontWeight: FontWeight.w600,
-                            color: context.palette.muted,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      entry.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.5,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: context.palette.action,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                        Flexible(
+                          child: Text(
+                            entry.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.5,
                             ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     FeedCarousel(
                       section: entry.section,
                       ranked: false,
@@ -267,84 +303,49 @@ class DiscoveryScreen extends StatelessWidget {
                       onRetry: () =>
                           onRefreshYouTubeForYou?.call() ?? Future.value(),
                     ),
-                    const SizedBox(height: 26),
+                    const SizedBox(height: 24),
                   ]
                 else
                   for (var index = 0; index < 3; index++) ...[
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
                       children: [
-                        Text(
-                          [
-                            'ĐANG ĐƯỢC YÊU THÍCH',
-                            'GIAI ĐIỆU NỔI BẬT',
-                            'MỚI PHÁT HÀNH',
-                          ][index],
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            letterSpacing: 1.6,
-                            fontWeight: FontWeight.w600,
-                            color: context.palette.muted,
+                        Flexible(
+                          child: Text(
+                            [
+                              'Top thịnh hành',
+                              'Xem nhiều nhất',
+                              'Mới nhất',
+                            ][index],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.5,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 5),
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      [
-                                        'Top thịnh hành',
-                                        'Xem nhiều nhất',
-                                        'Mới nhất',
-                                      ][index],
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.5,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: context.palette.action,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: context.palette.border),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            musicGenres[controller.genreIndex].label,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: context.palette.muted,
                             ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                border: Border.all(color: context.palette.border),
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                              child: Text(
-                                musicGenres[controller.genreIndex].label,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: context.palette.muted,
-                                ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     if (index == 0)
                       FeedCarousel(
                         section: controller.sections[index],
@@ -365,7 +366,7 @@ class DiscoveryScreen extends StatelessWidget {
                         onRetry: () =>
                             controller.selectGenre(controller.genreIndex),
                       ),
-                    const SizedBox(height: 26),
+                    const SizedBox(height: 24),
                   ],
               ],
             ),
@@ -385,186 +386,291 @@ class ListeningHero extends StatelessWidget {
     this.spectrum,
     this.discArtwork,
     this.isPlaying = false,
+    this.userName,
+    this.recentTracks = const [],
+    this.fallbackSongs = const [],
+    this.activeTrackId,
+    this.onPlayRecent,
+    this.onPlaySong,
+    this.now,
   });
-  static const double discSize = 136;
+
+  static const double discSize = 44;
   final bool motion, isPlaying;
   final VoidCallback? onPlay;
   final Stream<List<double>>? spectrum;
   final Widget? discArtwork;
+  final String? userName;
+  final List<OfflineTrack> recentTracks;
+  final List<DiscoverySong> fallbackSongs;
+  final String? activeTrackId;
+  final RecentTrackSelection? onPlayRecent;
+  final DiscoverySelection? onPlaySong;
+  final DateTime? now;
+
+  List<OfflineTrack> _uniqueRecent() {
+    final seen = <String>{};
+    final items = <OfflineTrack>[];
+    for (final track in recentTracks) {
+      final key = track.sourceUrl.isNotEmpty ? track.sourceUrl : track.id;
+      if (key.isEmpty || !seen.add(key)) continue;
+      items.add(track);
+      if (items.length == 6) break;
+    }
+    return items;
+  }
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final light = Theme.of(context).brightness == Brightness.light;
-    return LiquidGlassCard(
-      borderRadius: 20,
-      padding: EdgeInsets.zero,
-      gradient: light ? palette.surfaceGradient : const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color(0xc81a1b22),
-          Color(0xd8121318),
-          Color(0xe016171d),
-        ],
-      ),
-      borderColor: light ? palette.border : const Color(0x24ffffff),
-      child: Stack(
-        children: [
-          // Đĩa than Vinyl nghệ thuật góc phải
-          Positioned(
-            right: discArtwork == null ? -55 : 14,
-            top: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              child: Center(
-                child: Container(
-                  width: discArtwork == null ? 168 : discSize,
-                  height: discArtwork == null ? 168 : discSize,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const SweepGradient(
-                      colors: [
-                        Color(0xff141418),
-                        Color(0xff2c2d34),
-                        Color(0xff17171c),
-                        Color(0xff383942),
-                        Color(0xff141418),
-                      ],
-                    ),
-                    border: discArtwork == null
-                        ? Border.all(color: const Color(0x40ffffff))
-                        : null,
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x66000000),
-                        blurRadius: 24,
-                        offset: Offset(-8, 12),
-                      ),
-                    ],
-                  ),
-                  child: discArtwork != null
-                      ? RepaintBoundary(
-                          child: _RotatingCover(
-                            active: isPlaying && motion,
-                            child: ClipOval(child: discArtwork!),
-                          ),
-                        )
-                      : Center(
-                          child: Container(
-                            width: 60,
-                            height: 60,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white,
-                            ),
-                            child: const Center(
-                              child: Text(
-                                'BC',
-                                style: TextStyle(
-                                  color: Color(0xff09090b),
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 18,
-                                  letterSpacing: -1,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                ),
-              ),
-            ),
+    final greeting = greetingForHour(
+      (now ?? DateTime.now()).hour,
+      userName: userName,
+    );
+    final recent = _uniqueRecent();
+    final hasRecent = recent.isNotEmpty;
+    final fallback = hasRecent
+        ? const <DiscoverySong>[]
+        : fallbackSongs.take(6).toList(growable: false);
+    final sectionLabel = hasRecent ? 'Nghe lại' : 'Gợi ý nghe nhanh';
+
+    Widget buildQuickTile({
+      required String title,
+      required String artist,
+      required Widget artwork,
+      required bool active,
+      required VoidCallback? onTap,
+    }) => Semantics(
+      button: true,
+      label: title,
+      child: Material(
+        color: palette.tileSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: active
+                ? palette.action.withValues(alpha: 0.45)
+                : palette.border,
           ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: discSize + 28),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                20,
-                discArtwork == null ? 90 : discSize + 22,
-                20,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 48,
+            child: Row(
+              children: [
+                SizedBox(width: 48, height: 48, child: artwork),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 5,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: palette.action,
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: palette.text,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'ÂM NHẠC CHO RIÊNG BẠN',
+                      if (artist.isNotEmpty)
+                        Text(
+                          artist,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 10,
-                            letterSpacing: 1.3,
-                            fontWeight: FontWeight.w600,
+                            fontSize: 10.5,
                             color: palette.muted,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      RepaintBoundary(
-                        child: StreamBuilder<List<double>>(
-                          stream: motion ? spectrum : null,
-                          builder: (context, snapshot) {
-                            final active =
-                                snapshot.hasData &&
-                                snapshot.data!.any((v) => v > 0.05);
-                            return EqualizerBars(
-                              active: active,
-                              size: 14,
-                              color: palette.action,
-                            );
-                          },
-                        ),
-                      ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  RichText(
-                    text: TextSpan(
-                      style: TextStyle(
-                        fontFamily: 'BeVietnamPro',
-                        fontSize: 26,
-                        height: 1.18,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.9,
-                        color: palette.text,
-                      ),
-                      children: [
-                        const TextSpan(text: 'Bật nhạc.\nChạm '),
-                        TextSpan(
-                          text: 'cảm xúc.',
-                          style: TextStyle(
-                            color: light
-                                ? palette.muted
-                                : const Color(0xffd4d4d8),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    style: playButtonStyle(context),
-                    onPressed: onPlay,
-                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                    label: const Text('Phát ngay  →'),
+                ),
+                if (active) ...[
+                  const SizedBox(width: 6),
+                  EqualizerBars(
+                    active: isPlaying,
+                    size: 12,
+                    color: palette.action,
                   ),
                 ],
-              ),
+                const SizedBox(width: 8),
+              ],
             ),
           ),
+        ),
+      ),
+    );
+
+    return LiquidGlassCard(
+      borderRadius: 20,
+      padding: const EdgeInsets.all(14),
+      gradient: (light || palette.customWallpaper)
+          ? palette.surfaceGradient
+          : const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xc81a1b22),
+                Color(0xd8121318),
+                Color(0xe016171d),
+              ],
+            ),
+      borderColor: (light || palette.customWallpaper)
+          ? palette.border
+          : const Color(0x24ffffff),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (discArtwork != null) ...[
+                RepaintBoundary(
+                  child: SizedBox(
+                    width: discSize,
+                    height: discSize,
+                    child: _RotatingCover(
+                      active: isPlaying && motion,
+                      child: ClipOval(child: discArtwork!),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      greeting,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        height: 1.2,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                        color: palette.text,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      sectionLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: palette.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (motion && spectrum != null) ...[
+                const SizedBox(width: 8),
+                RepaintBoundary(
+                  child: StreamBuilder<List<double>>(
+                    stream: spectrum,
+                    builder: (context, snapshot) {
+                      final active =
+                          snapshot.hasData &&
+                          snapshot.data!.any((v) => v > 0.05);
+                      return EqualizerBars(
+                        active: active,
+                        size: 14,
+                        color: palette.action,
+                      );
+                    },
+                  ),
+                ),
+              ],
+              if (onPlay != null) ...[
+                const SizedBox(width: 10),
+                FilledButton.icon(
+                  style: playButtonStyle(context).copyWith(
+                    minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
+                    padding: const WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    ),
+                  ),
+                  onPressed: onPlay,
+                  icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                  label: Text(
+                    hasRecent ? 'Nghe tiếp' : 'Phát ngay',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (hasRecent || fallback.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 560 ? 3 : 2;
+                const gap = 8.0;
+                final tileWidth =
+                    (constraints.maxWidth - gap * (columns - 1)) / columns;
+                final tiles = hasRecent
+                    ? [
+                        for (final track in recent)
+                          SizedBox(
+                            width: tileWidth,
+                            child: buildQuickTile(
+                              title: track.title,
+                              artist: track.artist,
+                              active:
+                                  activeTrackId != null &&
+                                  activeTrackId == track.id,
+                              artwork: TrackArtwork(
+                                path: track.artworkPath,
+                                url: track.artworkUrl,
+                                size: 48,
+                                borderRadius: 0,
+                                showBorder: false,
+                              ),
+                              onTap: onPlayRecent == null
+                                  ? null
+                                  : () => onPlayRecent!(track, recent),
+                            ),
+                          ),
+                      ]
+                    : [
+                        for (final song in fallback)
+                          SizedBox(
+                            width: tileWidth,
+                            child: buildQuickTile(
+                              title: song.title,
+                              artist: song.artist,
+                              active: false,
+                              artwork: TrackArtwork(
+                                url: song.thumbnail,
+                                size: 48,
+                                borderRadius: 0,
+                                showBorder: false,
+                              ),
+                              onTap: onPlaySong == null
+                                  ? null
+                                  : () => onPlaySong!(song, fallbackSongs),
+                            ),
+                          ),
+                      ];
+                return Wrap(spacing: gap, runSpacing: gap, children: tiles);
+              },
+            ),
+          ] else ...[
+            const SizedBox(height: 10),
+            Text(
+              'Bài hát bạn nghe gần đây sẽ hiện tại đây để mở lại nhanh.',
+              style: TextStyle(fontSize: 12, color: palette.muted),
+            ),
+          ],
         ],
       ),
     );
@@ -665,7 +771,8 @@ class FeedCarousel extends StatelessWidget {
                 Stack(
                   children: [
                     InkWell(
-                      onTap: () => onSong(song, section.songs),
+                      onTap: () => onPlay(song, section.songs),
+                      onLongPress: () => onSong(song, section.songs),
                       borderRadius: BorderRadius.circular(14),
                       child: SongImage(song: song, size: 164),
                     ),
@@ -688,28 +795,48 @@ class FeedCarousel extends StatelessWidget {
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 11,
+                              fontFeatures: [FontFeature.tabularFigures()],
                               color: Colors.white,
                             ),
                           ),
                         ),
                       ),
                     Positioned(
-                      bottom: 10,
-                      right: 10,
-                      child: GestureDetector(
-                        onTap: () => onPlay(song, section.songs),
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: const Color(0xd809090b),
-                            border: Border.all(color: const Color(0x55ffffff)),
-                          ),
-                          child: const Icon(
-                            Icons.play_arrow_rounded,
-                            size: 20,
-                            color: Colors.white,
+                      bottom: 2,
+                      right: 2,
+                      child: Semantics(
+                        button: true,
+                        label: 'Phát ${song.title}',
+                        child: Tooltip(
+                          message: 'Phát ${song.title}',
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => onPlay(song, section.songs),
+                              child: SizedBox(
+                                width: 48,
+                                height: 48,
+                                child: Center(
+                                  child: Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: const Color(0xd809090b),
+                                      border: Border.all(
+                                        color: const Color(0x55ffffff),
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.play_arrow_rounded,
+                                      size: 20,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -743,7 +870,7 @@ class FeedCarousel extends StatelessWidget {
   }
 }
 
-class FeedRows extends StatelessWidget {
+class FeedRows extends StatefulWidget {
   const FeedRows({
     super.key,
     required this.section,
@@ -761,7 +888,16 @@ class FeedRows extends StatelessWidget {
   final bool ranked;
 
   @override
+  State<FeedRows> createState() => _FeedRowsState();
+}
+
+class _FeedRowsState extends State<FeedRows> {
+  static const _initialVisible = 5;
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
+    final section = widget.section;
     if (section.loading) {
       return const Padding(
         padding: EdgeInsets.all(24),
@@ -769,7 +905,7 @@ class FeedRows extends StatelessWidget {
       );
     }
     if (section.error != null) {
-      return DataMessage(message: section.error!, onRetry: onRetry);
+      return DataMessage(message: section.error!, onRetry: widget.onRetry);
     }
     if (section.songs.isEmpty) {
       return const DataMessage(
@@ -777,53 +913,48 @@ class FeedRows extends StatelessWidget {
       );
     }
     final songs = section.songs.take(10).toList(growable: false);
-    final download = onDownload;
-    final scale = MediaQuery.textScalerOf(context);
-    final rowHeight =
-        24.0 +
-        math.max(48.0, scale.scale(14) * 2.4 + scale.scale(12) * 1.2 + 4);
-    return SizedBox(
-      height: rowHeight * math.min(5, songs.length),
-      child: ListView.builder(
-        primary: false,
-        padding: EdgeInsets.zero,
-        physics: songs.length <= 5
-            ? const NeverScrollableScrollPhysics()
-            : null,
-        itemCount: songs.length,
-        itemExtent: rowHeight,
-        itemBuilder: (context, index) {
-          final song = songs[index];
-          return Padding(
+    final visibleCount = _expanded
+        ? songs.length
+        : math.min(_initialVisible, songs.length);
+    final remaining = songs.length - _initialVisible;
+    final download = widget.onDownload;
+    final handle = widget.onTrackAction;
+    final palette = context.palette;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var index = 0; index < visibleCount; index++)
+          Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Material(
-              color: Theme.of(context).brightness == Brightness.light
-                  ? context.palette.surface
-                  : const Color(0xa814151a),
+              color: palette.tileSurface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: context.palette.border),
+                side: BorderSide(color: palette.border),
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () => onPlay(song, songs),
+                onTap: () => widget.onPlay(songs[index], songs),
                 child: Padding(
                   padding: const EdgeInsets.all(8),
                   child: Row(
                     children: [
-                      if (ranked)
+                      if (widget.ranked)
                         SizedBox(
-                          width: 24,
+                          width: 26,
                           child: Text(
                             '${index + 1}'.padLeft(2, '0'),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: context.palette.muted,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                              color: palette.muted,
                             ),
                           ),
                         ),
-                      SongImage(song: song, size: 46),
+                      SongImage(song: songs[index], size: 46),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -831,7 +962,7 @@ class FeedRows extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              song.title,
+                              songs[index].title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -842,33 +973,48 @@ class FeedRows extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              song.artist,
+                              songs[index].artist,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 11.5,
-                                color: context.palette.muted,
+                                color: palette.muted,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      if (onTrackAction case final handle?)
+                      if (handle != null)
                         TrackMenu(
-                          title: song.title,
-                          onSelected: (action) => handle(action, song),
+                          title: songs[index].title,
+                          artist: songs[index].artist,
+                          artworkUrl: songs[index].thumbnail,
+                          onSelected: (action) => handle(action, songs[index]),
                           onDownload: download == null
                               ? null
-                              : () => download(song.sourceUrl),
+                              : () => download(songs[index].sourceUrl),
                         ),
                     ],
                   ),
                 ),
               ),
             ),
-          );
-        },
-      ),
+          ),
+        if (remaining > 0)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _expanded = !_expanded),
+              icon: Icon(
+                _expanded
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                size: 18,
+              ),
+              label: Text(_expanded ? 'Thu gọn' : 'Xem thêm $remaining bài'),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -1104,11 +1250,10 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildLocalMatchTile(BuildContext context, OfflineTrack track) {
     final palette = context.palette;
-    final light = Theme.of(context).brightness == Brightness.light;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: light ? palette.surface : const Color(0xa814151a),
+        color: palette.tileSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: palette.border),
@@ -1190,28 +1335,24 @@ class _SearchScreenState extends State<SearchScreen> {
       (
         'Chill một chút',
         'Lofi',
-        'SLOW DOWN. TUNE IN.',
         [Color(0xff27272d), Color(0xff141519)],
         Icons.headphones_rounded,
       ),
       (
         'Năng lượng mới',
         'TikTok Remix',
-        'TURN IT ALL THE WAY UP.',
         [Color(0xff312c2a), Color(0xff171516)],
         Icons.music_note_rounded,
       ),
       (
         'Nhẹ nhàng thôi',
         'Acoustic',
-        'JUST YOU & THE MUSIC.',
         [Color(0xff232e2b), Color(0xff141918)],
         Icons.cloud_outlined,
       ),
       (
         'Nhạc Việt yêu thích',
         'Rap Việt',
-        'HOMEGROWN SOUNDS.',
         [Color(0xff2c282b), Color(0xff161518)],
         Icons.favorite_border_rounded,
       ),
@@ -1220,33 +1361,23 @@ class _SearchScreenState extends State<SearchScreen> {
     return CustomScrollView(
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 130),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
           sliver: SliverList.list(
             children: [
-              Text(
-                'FIND YOUR NEXT FAVORITE',
-                style: TextStyle(
-                  fontSize: 9.5,
-                  letterSpacing: 1.8,
-                  color: context.palette.muted,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
               const Text(
                 'Tìm kiếm',
                 style: TextStyle(
-                  fontSize: 28,
+                  fontSize: 26,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: -0.8,
+                  letterSpacing: -0.7,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
-                'Tìm giai điệu của riêng bạn.',
+                'Tìm bài hát, nghệ sĩ hoặc thể loại bạn muốn nghe.',
                 style: TextStyle(color: context.palette.muted, fontSize: 12.5),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               TextField(
                 controller: _input,
                 textInputAction: TextInputAction.search,
@@ -1297,96 +1428,110 @@ class _SearchScreenState extends State<SearchScreen> {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 12),
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 1.15,
-                    children: [
-                      for (final mood in moods)
-                        InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: () => _submit(mood.$2),
-                          child: Ink(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cols = constraints.maxWidth >= 560 ? 4 : 2;
+                      return GridView.count(
+                        crossAxisCount: cols,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        childAspectRatio: cols == 4 ? 1.3 : 1.25,
+                        children: [
+                          for (final mood in moods)
+                            ClipRRect(
                               borderRadius: BorderRadius.circular(16),
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: mood.$4,
-                              ),
-                              border: Border.all(
-                                color: const Color(0x24ffffff),
-                              ),
-                            ),
-                            child: Stack(
-                              children: [
-                                Positioned(
-                                  right: -6,
-                                  bottom: -6,
-                                  child: Icon(
-                                    mood.$5,
-                                    size: 62,
-                                    color: Colors.white.withValues(alpha: 0.14),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(16),
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: mood.$3,
+                                  ),
+                                  border: Border.all(
+                                    color: const Color(0x24ffffff),
                                   ),
                                 ),
-                                Positioned.fill(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.topLeft,
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          mood.$3,
-                                          style: const TextStyle(
-                                            fontSize: 8,
-                                            letterSpacing: 1.1,
-                                            color: Colors.white60,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          mood.$1,
-                                          style: const TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w700,
-                                            height: 1.25,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              mood.$2,
-                                              style: const TextStyle(
-                                                fontSize: 11.5,
-                                                color: Colors.white70,
+                                child: Material(
+                                  type: MaterialType.transparency,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(16),
+                                    onTap: () => _submit(mood.$2),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(16),
+                                      child: Stack(
+                                        children: [
+                                          Positioned(
+                                            right: -6,
+                                            bottom: -6,
+                                            child: Icon(
+                                              mood.$4,
+                                              size: 56,
+                                              color: Colors.white.withValues(
+                                                alpha: 0.14,
                                               ),
                                             ),
-                                            const SizedBox(width: 6),
-                                            const Icon(
-                                              Icons.arrow_forward_rounded,
-                                              size: 14,
-                                              color: Colors.white70,
+                                          ),
+                                          Positioned.fill(
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.topLeft,
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    mood.$1,
+                                                    style: const TextStyle(
+                                                      fontSize: 16,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      height: 1.25,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 10),
+                                                  Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Text(
+                                                        mood.$2,
+                                                        style: const TextStyle(
+                                                          fontSize: 12,
+                                                          color: Color(
+                                                            0xd8ffffff,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      const Icon(
+                                                        Icons
+                                                            .arrow_forward_rounded,
+                                                        size: 14,
+                                                        color: Color(
+                                                          0xd8ffffff,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
                                             ),
-                                          ],
-                                        ),
-                                      ],
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
-                        ),
-                    ],
+                        ],
+                      );
+                    },
                   ),
                 ] else ...[
                   if (localMatches.isNotEmpty) ...[
@@ -1478,9 +1623,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Material(
-                        color: Theme.of(context).brightness == Brightness.light
-                            ? context.palette.surface
-                            : const Color(0xa814151a),
+                        color: context.palette.tileSurface,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                           side: BorderSide(color: context.palette.border),
@@ -1509,30 +1652,20 @@ class _SearchScreenState extends State<SearchScreen> {
                               color: context.palette.muted,
                             ),
                           ),
-                          onTap: () =>
-                              widget.onSong(song, controller.searchResults),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'Phát ${song.title}',
-                                onPressed: () => widget.onPlay(
-                                  song,
-                                  controller.searchResults,
-                                ),
-                                icon: Icon(
-                                  Icons.play_arrow_rounded,
-                                  color: context.palette.text,
-                                ),
-                              ),
-                              TrackMenu(
-                                title: song.title,
-                                artist: song.artist,
-                                artworkUrl: song.thumbnail,
-                                onSelected: (action) =>
-                                    widget.onTrackAction(action, song),
-                              ),
-                            ],
+                          onTap: () => widget.onPlay(
+                            song,
+                            controller.searchResults,
+                          ),
+                          onLongPress: () => widget.onSong(
+                            song,
+                            controller.searchResults,
+                          ),
+                          trailing: TrackMenu(
+                            title: song.title,
+                            artist: song.artist,
+                            artworkUrl: song.thumbnail,
+                            onSelected: (action) =>
+                                widget.onTrackAction(action, song),
                           ),
                         ),
                       ),

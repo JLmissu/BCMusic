@@ -28,8 +28,15 @@ enum _LibraryFilter { all, downloaded, listened, pending }
 class _HomeScreenState extends State<HomeScreen> {
   _LibraryFilter _filter = _LibraryFilter.all;
   LibrarySort _sort = LibrarySort.recent;
+  final _searchController = TextEditingController();
   String _search = '';
   MusicController get controller => widget.controller;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   Future<void> _addTrack() async {
     final text = await showModalBottomSheet<String>(
@@ -57,6 +64,9 @@ class _HomeScreenState extends State<HomeScreen> {
             child: const Text('Giữ lại'),
           ),
           TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Xóa'),
           ),
@@ -99,64 +109,76 @@ class _HomeScreenState extends State<HomeScreen> {
           ? filtered
           : sortLibraryTracks(filtered, _sort);
 
+      final palette = context.palette;
+      final light = Theme.of(context).brightness == Brightness.light;
+      final hasPending = tracks.isNotEmpty && completed < tracks.length;
       return CustomScrollView(
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
             sliver: SliverList.list(
               children: [
-                Text(
-                  widget.soundCloud
-                      ? 'DISCOVER WITHOUT LIMITS'
-                      : 'YOUR MUSIC, EVERYWHERE',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    letterSpacing: 1.8,
-                    color: context.palette.muted,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Row(
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Flexible(
-                      child: Text(
-                        widget.soundCloud ? 'SoundCloud' : 'Thư viện offline',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 28,
-                          height: 1.15,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.8,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            widget.soundCloud
+                                ? 'SoundCloud'
+                                : 'Thư viện offline',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 24,
+                              height: 1.15,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.7,
+                            ),
+                          ),
                         ),
+                        if (widget.soundCloud) ...[
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.cloud_outlined,
+                            size: 24,
+                            color: Color(0xffdca27d),
+                          ),
+                        ],
+                      ],
+                    ),
+                    FilledButton.icon(
+                      style: playButtonStyle(context),
+                      onPressed: _addTrack,
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(
+                        widget.soundCloud ? 'Nhập link' : 'Thêm bài',
                       ),
                     ),
-                    if (widget.soundCloud) ...[
-                      const SizedBox(width: 10),
-                      const Icon(
-                        Icons.cloud_outlined,
-                        size: 28,
-                        color: Color(0xffdca27d),
-                      ),
-                    ],
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  widget.soundCloud
-                      ? 'Kết nối với một thế giới âm nhạc độc lập.'
-                      : 'Những giai điệu luôn đồng hành cùng bạn.',
-                  style: TextStyle(color: context.palette.muted, fontSize: 12.5),
-                ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
 
-                // Storage / SoundCloud summary card (Graphite monochrome)
+                // Compact storage / SoundCloud summary
                 LiquidGlassCard(
-                  borderRadius: 18,
-                  padding: const EdgeInsets.all(18),
-                  gradient: Theme.of(context).brightness == Brightness.light
-                      ? context.palette.surfaceGradient
+                  borderRadius: 16,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  gradient: (light || palette.customWallpaper)
+                      ? (widget.soundCloud && !light
+                            ? const LinearGradient(
+                                begin: Alignment.topRight,
+                                end: Alignment.bottomLeft,
+                                colors: [Color(0x309c5633), Color(0x5214151a)],
+                              )
+                            : palette.surfaceGradient)
                       : LinearGradient(
                           begin: Alignment.topRight,
                           end: Alignment.bottomLeft,
@@ -164,97 +186,58 @@ class _HomeScreenState extends State<HomeScreen> {
                               ? const [Color(0x389c5633), Color(0xb314151a)]
                               : const [Color(0xc81c1d23), Color(0xd8121318)],
                         ),
-                  child: Stack(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.check_rounded,
-                              size: 12,
-                              color: widget.soundCloud
-                                  ? const Color(0xffdca27d)
-                                  : context.palette.muted,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              widget.soundCloud
-                                  ? 'SOUNDCLOUD'
-                                  : 'OFFLINE READY',
-                              style: TextStyle(
-                                fontSize: 9,
-                                letterSpacing: 0.8,
-                                fontWeight: FontWeight.w700,
-                                color: widget.soundCloud
-                                    ? const Color(0xffdca27d)
-                                    : context.palette.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                       Row(
                         children: [
                           Container(
-                            width: 48,
-                            height: 48,
+                            width: 40,
+                            height: 40,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(12),
                               color: widget.soundCloud
                                   ? const Color(0x26bb7b4b)
-                                  : context.palette.selection,
-                              border: Border.all(
-                                color: context.palette.border,
-                              ),
+                                  : palette.selection,
+                              border: Border.all(color: palette.border),
                             ),
                             child: Icon(
                               widget.soundCloud
                                   ? Icons.cloud_rounded
                                   : Icons.download_done_rounded,
+                              size: 20,
                               color: widget.soundCloud
                                   ? const Color(0xffdca27d)
-                                  : context.palette.text,
+                                  : palette.text,
                             ),
                           ),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 72),
-                                  child: Text(
-                                    '$completed bài trong bộ sưu tập offline',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13.5,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 5),
                                 Text(
-                                  '${totalMb.toStringAsFixed(1)} MB đã sử dụng · Nghe cả khi mất mạng',
-                                  style: TextStyle(
-                                    color: context.palette.muted,
-                                    fontSize: 11.5,
+                                  '$completed bài đã tải · ${totalMb.toStringAsFixed(1)} MB',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(height: 10),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: LinearProgressIndicator(
-                                    value: tracks.isEmpty
-                                        ? 0.08
-                                        : (completed / tracks.length).clamp(
-                                            0.1,
-                                            1.0,
-                                          ),
-                                    minHeight: 3,
-                                    backgroundColor: context.palette.border,
-                                    color: context.palette.action,
+                                const SizedBox(height: 2),
+                                Text(
+                                  widget.soundCloud
+                                      ? 'Nhập bài hoặc playlist SoundCloud để nghe offline'
+                                      : 'Sẵn sàng phát cả khi không có mạng',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: palette.muted,
+                                    fontSize: 11.5,
                                   ),
                                 ),
                               ],
@@ -262,21 +245,22 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ],
                       ),
+                      if (hasPending) ...[
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: (completed / tracks.length).clamp(0.0, 1.0),
+                            minHeight: 3,
+                            backgroundColor: palette.border,
+                            color: palette.action,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  style: playButtonStyle(context),
-                  onPressed: _addTrack,
-                  icon: const Icon(Icons.add_rounded),
-                  label: Text(
-                    widget.soundCloud
-                        ? 'Nhập link SoundCloud'
-                        : 'Thêm bài',
-                  ),
-                ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
                 if (controller.resolving) ...[
                   const LinearProgressIndicator(),
                   const SizedBox(height: 10),
@@ -374,12 +358,23 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Expanded(
                         child: TextField(
+                          controller: _searchController,
                           onChanged: (text) => setState(
                             () => _search = text.toLowerCase().trim(),
                           ),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: 'Tìm trong thư viện…',
-                            prefixIcon: Icon(Icons.search_rounded),
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            suffixIcon: _search.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Xóa tìm kiếm',
+                                    icon: const Icon(Icons.close_rounded),
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() => _search = '');
+                                    },
+                                  ),
                           ),
                         ),
                       ),
@@ -410,13 +405,39 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Center(child: CircularProgressIndicator()),
             )
           else if (showingHistory && visible.isEmpty)
-            SliverToBoxAdapter(
+            SliverFillRemaining(
+              hasScrollBody: false,
               child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(
-                  _search.isEmpty
-                      ? 'Các bài bạn đã phát trên thiết bị này sẽ hiện ở đây.'
-                      : 'Không tìm thấy bài đã nghe phù hợp.',
+                padding: const EdgeInsets.fromLTRB(30, 24, 30, 32),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.history_rounded,
+                      size: 44,
+                      color: palette.muted,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _search.isEmpty
+                          ? 'Chưa có lịch sử nghe'
+                          : 'Không tìm thấy bài đã nghe phù hợp',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: palette.text,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _search.isEmpty
+                          ? 'Các bài bạn phát trên thiết bị này sẽ tự động lưu ở đây.'
+                          : 'Thử từ khóa khác hoặc xóa bộ lọc tìm kiếm.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: palette.muted, height: 1.5),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -424,14 +445,14 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(30, 30, 30, 130),
+                padding: const EdgeInsets.fromLTRB(30, 24, 30, 32),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
                       Icons.music_note_rounded,
                       size: 48,
-                      color: context.palette.muted,
+                      color: palette.muted,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -442,7 +463,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
-                        color: context.palette.text,
+                        color: palette.text,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -454,7 +475,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           : 'Thử đổi bộ lọc hoặc từ khóa tìm kiếm.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: context.palette.muted,
+                        color: palette.muted,
                         height: 1.6,
                       ),
                     ),
@@ -463,29 +484,52 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 130),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             sliver: SliverList.builder(
               itemCount: visible.length,
               itemBuilder: (context, index) {
                 final track = visible[index];
                 if (showingHistory) {
-                  return ListTile(
-                    leading: TrackArtwork(
-                      path: track.artworkPath,
-                      url: track.artworkUrl,
-                      size: 48,
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Material(
+                      color: palette.tileSurface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(color: palette.border),
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        leading: TrackArtwork(
+                          path: track.artworkPath,
+                          url: track.artworkUrl,
+                          size: 46,
+                        ),
+                        title: Text(
+                          track.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          track.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, color: palette.muted),
+                        ),
+                        trailing: Icon(
+                          Icons.play_arrow_rounded,
+                          color: palette.text,
+                        ),
+                        onTap: () => controller.playSource(track.sourceUrl),
+                      ),
                     ),
-                    title: Text(
-                      track.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      track.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () => controller.playSource(track.sourceUrl),
                   );
                 }
                 return TrackTile(

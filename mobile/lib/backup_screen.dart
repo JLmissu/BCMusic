@@ -180,7 +180,10 @@ class _PlaylistBackupScreenState extends State<PlaylistBackupScreen> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Color(0xffff8a8a))),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ],
           if (_preview case final preview?) ...[
             const SizedBox(height: 18),

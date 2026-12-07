@@ -24,7 +24,7 @@ class SplashOverlay extends StatefulWidget {
 
 class _SplashOverlayState extends State<SplashOverlay>
     with SingleTickerProviderStateMixin {
-  static const _duration = Duration(milliseconds: 1050);
+  static const _duration = Duration(milliseconds: 680);
   static const _logoAsset = 'assets/images/logo.png';
   static const _logoSize = 92.0;
   static const _orbitPadding = 7.0;
@@ -182,7 +182,7 @@ class _SplashOverlayState extends State<SplashOverlay>
             ),
             Positioned.fill(
               child: AbsorbPointer(
-                absorbing: true,
+                absorbing: t < 0.72,
                 child: Opacity(
                   opacity: splashOpacity,
                   child: Transform.scale(

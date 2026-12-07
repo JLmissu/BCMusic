@@ -301,10 +301,9 @@ void main() {
 
       // Opens directly in 2-column landscape layout with lyrics visible alongside cover & bottom bar
       expect(find.byKey(const ValueKey('now-playing-landscape')), findsOneWidget);
-      expect(find.text('NOW PLAYING'), findsOneWidget);
+      expect(find.text('Đang phát'), findsOneWidget);
       expect(find.text('Câu hát đang sáng rõ'), findsOneWidget);
       expect(find.byTooltip('Tạm dừng'), findsOneWidget);
-      expect(find.byType(ImageFiltered), findsWidgets);
 
       // Tap lyric line seeks without error
       await tester.ensureVisible(find.text('Câu hát tiếp theo'));

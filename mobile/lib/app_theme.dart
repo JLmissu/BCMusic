@@ -1,10 +1,11 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'models.dart';
 import 'platform_io.dart';
 
-class AppPalette {
+class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
     required this.background,
     required this.surface,
@@ -15,7 +16,7 @@ class AppPalette {
     required this.action,
     required this.onAction,
     required this.selection,
-    required this.pink,
+    this.customWallpaper = false,
   });
 
   final Color background,
@@ -25,14 +26,52 @@ class AppPalette {
       text,
       muted,
       action,
-      onAction;
-  final Color selection, pink;
+      onAction,
+      selection;
+  final bool customWallpaper;
 
-  LinearGradient get surfaceGradient => LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [surface, raised],
-  );
+  bool get _isLight => background.computeLuminance() > 0.5;
+
+  LinearGradient get surfaceGradient {
+    if (!customWallpaper) {
+      return LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [surface, raised],
+      );
+    }
+    return LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: _isLight
+          ? [surface.withValues(alpha: 0.58), raised.withValues(alpha: 0.68)]
+          : const [Color(0x4d14151a), Color(0x630b0c10)],
+    );
+  }
+
+  Color get tileSurface {
+    if (_isLight) {
+      return customWallpaper ? surface.withValues(alpha: 0.56) : surface;
+    }
+    return customWallpaper ? const Color(0x4d14151a) : const Color(0xa814151a);
+  }
+
+  Color get railSurface {
+    if (_isLight) {
+      return surface.withValues(alpha: customWallpaper ? 0.44 : 0.78);
+    }
+    return customWallpaper ? const Color(0x4d0b0c10) : const Color(0xb80b0c10);
+  }
+
+  Color get dockSurface {
+    if (_isLight) {
+      return surface.withValues(alpha: customWallpaper ? 0.62 : 0.92);
+    }
+    return customWallpaper ? const Color(0x660b0c10) : const Color(0xeb0b0c10);
+  }
+
+  Color get cardSurface =>
+      raised.withValues(alpha: customWallpaper ? 0.40 : 0.72);
 
   // Monochrome Graphite palette synced with BCMusic web
   static const dark = AppPalette(
@@ -45,7 +84,19 @@ class AppPalette {
     action: Color(0xffffffff),
     onAction: Color(0xff09090b),
     selection: Color(0x28ffffff),
-    pink: Color(0xffffffff),
+  );
+
+  static const darkGlass = AppPalette(
+    background: Color(0xff09090b),
+    surface: Color(0xff141418),
+    raised: Color(0xff1d1e24),
+    border: Color(0x2effffff),
+    text: Color(0xfffafafa),
+    muted: Color(0xffd4d4d8),
+    action: Color(0xffffffff),
+    onAction: Color(0xff09090b),
+    selection: Color(0x33ffffff),
+    customWallpaper: true,
   );
 
   static const light = AppPalette(
@@ -58,14 +109,48 @@ class AppPalette {
     action: Color(0xff111113),
     onAction: Colors.white,
     selection: Color(0xffe4e4e7),
-    pink: Color(0xff111113),
   );
+
+  static const lightGlass = AppPalette(
+    background: Color(0xfffafafa),
+    surface: Colors.white,
+    raised: Color(0xfff1f1f4),
+    border: Color(0x2818181b),
+    text: Color(0xff111113),
+    muted: Color(0xff3f3f46),
+    action: Color(0xff111113),
+    onAction: Colors.white,
+    selection: Color(0xb8e4e4e7),
+    customWallpaper: true,
+  );
+
+  @override
+  AppPalette copyWith({bool? customWallpaper}) => AppPalette(
+    background: background,
+    surface: surface,
+    raised: raised,
+    border: border,
+    text: text,
+    muted: muted,
+    action: action,
+    onAction: onAction,
+    selection: selection,
+    customWallpaper: customWallpaper ?? this.customWallpaper,
+  );
+
+  @override
+  AppPalette lerp(ThemeExtension<AppPalette>? other, double t) {
+    if (other is! AppPalette) return this;
+    return t < 0.5 ? this : other;
+  }
 }
 
 extension BCMusicPalette on BuildContext {
-  AppPalette get palette => Theme.of(this).brightness == Brightness.light
-      ? AppPalette.light
-      : AppPalette.dark;
+  AppPalette get palette =>
+      Theme.of(this).extension<AppPalette>() ??
+      (Theme.of(this).brightness == Brightness.light
+          ? AppPalette.light
+          : AppPalette.dark);
 }
 
 ButtonStyle playButtonStyle(BuildContext context) {
@@ -85,12 +170,15 @@ ButtonStyle playButtonStyle(BuildContext context) {
   );
 }
 
-ThemeData bcmusicTheme({bool light = false}) {
-  final colors = light ? AppPalette.light : AppPalette.dark;
+ThemeData bcmusicTheme({bool light = false, bool customWallpaper = false}) {
+  final colors = light
+      ? (customWallpaper ? AppPalette.lightGlass : AppPalette.light)
+      : (customWallpaper ? AppPalette.darkGlass : AppPalette.dark);
   final brightness = light ? Brightness.light : Brightness.dark;
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
+    extensions: [colors],
     fontFamily: 'BeVietnamPro',
     scaffoldBackgroundColor: colors.background,
     colorScheme: ColorScheme.fromSeed(
@@ -108,9 +196,18 @@ ThemeData bcmusicTheme({bool light = false}) {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       foregroundColor: colors.text,
+      systemOverlayStyle: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: light ? Brightness.dark : Brightness.light,
+        statusBarBrightness: light ? Brightness.light : Brightness.dark,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarIconBrightness:
+            light ? Brightness.dark : Brightness.light,
+      ),
     ),
     cardTheme: CardThemeData(
-      color: colors.surface.withValues(alpha: 0.76),
+      color: colors.surface.withValues(alpha: customWallpaper ? 0.38 : 0.76),
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
@@ -125,10 +222,18 @@ ThemeData bcmusicTheme({bool light = false}) {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
     ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: colors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: colors.border),
+      ),
+    ),
     dividerColor: colors.border,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: colors.raised.withValues(alpha: 0.72),
+      fillColor: colors.raised.withValues(alpha: customWallpaper ? 0.42 : 0.72),
       hintStyle: TextStyle(color: colors.muted, fontSize: 13),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       border: OutlineInputBorder(
@@ -151,7 +256,7 @@ ThemeData bcmusicTheme({bool light = false}) {
       style: FilledButton.styleFrom(
         backgroundColor: colors.action,
         foregroundColor: colors.onAction,
-        minimumSize: const Size(48, 46),
+        minimumSize: const Size(48, 48),
         shape: const StadiumBorder(),
         textStyle: const TextStyle(
           fontFamily: 'BeVietnamPro',
@@ -160,11 +265,22 @@ ThemeData bcmusicTheme({bool light = false}) {
         ),
       ),
     ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        side: BorderSide(color: colors.border),
+        shape: const StadiumBorder(),
+      ),
+    ),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(minimumSize: const Size(40, 40)),
+      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: light ? colors.raised : const Color(0xb314151a),
+      backgroundColor: light
+          ? colors.raised.withValues(alpha: customWallpaper ? 0.56 : 1.0)
+          : (customWallpaper
+                ? const Color(0x5214151a)
+                : const Color(0xb314151a)),
       selectedColor: colors.selection,
       side: BorderSide(color: colors.border),
       shape: const StadiumBorder(),
@@ -374,6 +490,23 @@ class LiquidGlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final light = Theme.of(context).brightness == Brightness.light;
+    final palette = context.palette;
+    final resolvedGradient =
+        gradient ??
+        ((light || palette.customWallpaper)
+            ? palette.surfaceGradient
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xd9191a20),
+                  Color(0xe8111217),
+                  Color(0xee15161c),
+                ],
+              ));
+    final resolvedBorder =
+        borderColor ?? (light || palette.customWallpaper ? palette.border : const Color(0x22ffffff));
     final content = Material(
       color: Colors.transparent,
       child: InkWell(
@@ -383,19 +516,8 @@ class LiquidGlassCard extends StatelessWidget {
           padding: padding,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(borderRadius),
-            gradient: gradient ??
-                const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xd9191a20),
-                    Color(0xe8111217),
-                    Color(0xee15161c),
-                  ],
-                ),
-            border: Border.all(
-              color: borderColor ?? const Color(0x22ffffff),
-            ),
+            gradient: resolvedGradient,
+            border: Border.all(color: resolvedBorder),
           ),
           child: child,
         ),
@@ -405,11 +527,11 @@ class LiquidGlassCard extends StatelessWidget {
       margin: margin,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(borderRadius),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x33000000),
+            color: light ? const Color(0x14000000) : const Color(0x33000000),
             blurRadius: 16,
-            offset: Offset(0, 8),
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -595,6 +717,10 @@ bool isLandscapeLayout(Size viewport) =>
     viewport.width >= 600 &&
     viewport.height > 0 &&
     viewport.width / viewport.height >= 1.45;
+
+/// Material 3 Medium/Expanded window size class for NavigationRail (covers
+/// both landscape phones and portrait tablets >= 600dp).
+bool usesNavigationRail(Size viewport) => viewport.width >= 600;
 
 /// Biểu tượng sóng nhạc Equalizer giống `<Eq />`
 class EqualizerBars extends StatelessWidget {

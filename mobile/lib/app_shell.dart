@@ -152,6 +152,28 @@ class _AppShellState extends State<AppShell> {
         ),
       );
 
+  Future<void> _playRecentTrack(
+    OfflineTrack track,
+    List<OfflineTrack> recent,
+  ) {
+    if (track.isReady) {
+      return _music.play(track);
+    }
+    final valid = recent.where((item) => item.sourceUrl.isNotEmpty).toList();
+    return _music.playSource(
+      track.sourceUrl,
+      queue: valid.map((item) => item.sourceUrl),
+      queueItems: valid.map(
+        (item) => PlaybackQueueItem(
+          url: item.sourceUrl,
+          title: item.title,
+          artist: item.artist,
+          artworkUrl: item.artworkUrl,
+        ),
+      ),
+    );
+  }
+
   Future<void> _song(DiscoverySong song, List<DiscoverySong> queue) async {
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -293,6 +315,14 @@ class _AppShellState extends State<AppShell> {
           motion: _music.snapshot.preferences.motion,
           isPlaying: _music.playback.isPlaying,
           discArtwork: discArtwork,
+          userName: account == null
+              ? null
+              : (account.name.trim().isNotEmpty
+                    ? account.name.trim()
+                    : account.username.trim()),
+          recentTracks: _music.snapshot.listeningHistory,
+          activeTrackId: _music.playback.trackId,
+          onPlayRecent: _playRecentTrack,
           spectrum:
               _tab == 0 &&
                   _music.playback.isPlaying &&
@@ -335,6 +365,7 @@ class _AppShellState extends State<AppShell> {
 
       final viewport = MediaQuery.sizeOf(context);
       final isLandscape = isLandscapeLayout(viewport);
+      final useRail = usesNavigationRail(viewport);
       final activeTrack =
           _music.playback.track ??
           _music.tracks
@@ -384,7 +415,7 @@ class _AppShellState extends State<AppShell> {
           child: hasTrack
               ? Padding(
                   key: const ValueKey('mini-player'),
-                  padding: EdgeInsets.only(bottom: isLandscape ? 0 : 8),
+                  padding: EdgeInsets.only(bottom: useRail ? 0 : 8),
                   child: RepaintBoundary(
                     child: PlayerControls(
                       controller: _music,
@@ -397,6 +428,15 @@ class _AppShellState extends State<AppShell> {
         );
       }
 
+      const tabSubtitles = [
+        'Khám phá & nghe lại',
+        'Khám phá & tìm bài hát',
+        'Lưu trữ & nghe khi không có mạng',
+        'Bộ sưu tập cá nhân',
+        'Nhập & nghe nhạc độc lập',
+      ];
+      final headerSubtitle = tabSubtitles[_tab];
+
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -407,10 +447,10 @@ class _AppShellState extends State<AppShell> {
           ),
           Scaffold(
             backgroundColor: Colors.transparent,
-            extendBody: !isLandscape,
+            extendBody: false,
             appBar: AppBar(
-              toolbarHeight: isLandscape ? 54 : 64,
-              titleSpacing: 18,
+              toolbarHeight: isLandscape ? 54 : 62,
+              titleSpacing: 16,
               title: Row(
                 children: [
                   Container(
@@ -440,7 +480,7 @@ class _AppShellState extends State<AppShell> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 11),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -452,20 +492,20 @@ class _AppShellState extends State<AppShell> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: 'BeVietnamPro',
-                            fontSize: 20,
+                            fontSize: 19,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: -0.8,
+                            letterSpacing: -0.6,
                             color: context.palette.text,
                           ),
                         ),
                         if (!isLandscape) ...[
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Text(
-                            getHeaderGreeting(account?.name),
+                            headerSubtitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12,
                               color: context.palette.muted,
                             ),
                           ),
@@ -515,19 +555,36 @@ class _AppShellState extends State<AppShell> {
                 ),
                 IconButton(
                   tooltip: 'Cài đặt',
-                  onPressed: () => showModalBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    constraints: const BoxConstraints.expand(),
-                    builder: (_) => SettingsScreen(controller: _music),
+                  onPressed: () => Navigator.push<void>(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => ListenableBuilder(
+                        listenable: _music,
+                        builder: (routeContext, _) => Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            AppBackdrop(
+                              preferences: _music.snapshot.preferences,
+                              artworkPath: _music.currentTrack?.artworkPath,
+                              artworkUrl:
+                                  _music.currentTrack?.artworkUrl ??
+                                  _music.currentSourceItem?.artworkUrl,
+                            ),
+                            Scaffold(
+                              backgroundColor: Colors.transparent,
+                              body: SettingsScreen(controller: _music),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                   icon: Container(
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: context.palette.raised.withValues(alpha: 0.72),
+                      color: context.palette.cardSurface,
                       border: Border.all(color: context.palette.border),
                     ),
                     child: const Icon(Icons.settings_outlined, size: 18),
@@ -605,8 +662,8 @@ class _AppShellState extends State<AppShell> {
                 Expanded(
                   child: SafeArea(
                     top: false,
-                    bottom: isLandscape,
-                    child: isLandscape
+                    bottom: useRail,
+                    child: useRail
                         ? Column(
                             children: [
                               Expanded(
@@ -618,6 +675,7 @@ class _AppShellState extends State<AppShell> {
                                         selectedIndex: _tab,
                                         onDestinationSelected: _select,
                                         axis: Axis.vertical,
+                                        showVerticalLabels: !isLandscape,
                                       ),
                                     ),
                                     Expanded(
@@ -629,7 +687,12 @@ class _AppShellState extends State<AppShell> {
                                   ],
                                 ),
                               ),
-                              buildMiniPlayerSlot(),
+                              Padding(
+                                padding: isLandscape
+                                    ? EdgeInsets.zero
+                                    : const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                                child: buildMiniPlayerSlot(),
+                              ),
                             ],
                           )
                         : _AnimatedTabStack(index: _tab, children: pages),
@@ -637,12 +700,12 @@ class _AppShellState extends State<AppShell> {
                 ),
               ],
             ),
-            bottomNavigationBar: isLandscape
+            bottomNavigationBar: useRail
                 ? null
                 : SafeArea(
                     top: false,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                      padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -752,11 +815,13 @@ class GlassNavigationBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onDestinationSelected,
     this.axis = Axis.horizontal,
+    this.showVerticalLabels = false,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final Axis axis;
+  final bool showVerticalLabels;
 
   static const items = [
     (Icons.home_outlined, Icons.home_rounded, 'Trang chủ'),
@@ -773,36 +838,39 @@ class GlassNavigationBar extends StatelessWidget {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final unselected = palette.muted;
     final selectedFg = light ? palette.action : Colors.white;
-    final cardGradient = light
+    final cardGradient = (light || palette.customWallpaper)
         ? palette.surfaceGradient
         : const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [Color(0xdc16171c), Color(0xeb0d0e12)],
           );
-    final cardBorder = light ? palette.border : const Color(0x20ffffff);
+    final cardBorder = (light || palette.customWallpaper)
+        ? palette.border
+        : const Color(0x20ffffff);
 
     if (axis == Axis.vertical) {
       return Material(
-        color: light
-            ? palette.surface.withValues(alpha: 0.78)
-            : const Color(0xb80b0c10),
+        color: palette.railSurface,
         child: Container(
-          width: 64,
+          width: showVerticalLabels ? 84 : 72,
           decoration: BoxDecoration(
             border: Border(right: BorderSide(color: cardBorder)),
           ),
           child: Align(
             alignment: Alignment.topCenter,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              padding: EdgeInsets.symmetric(
+                horizontal: showVerticalLabels ? 8 : 12,
+                vertical: 12,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final (index, item) in items.indexed)
                     Padding(
                       padding: EdgeInsets.only(
-                        bottom: index == items.length - 1 ? 0 : 6,
+                        bottom: index == items.length - 1 ? 0 : 8,
                       ),
                       child: Semantics(
                         button: true,
@@ -811,35 +879,68 @@ class GlassNavigationBar extends StatelessWidget {
                         child: Tooltip(
                           message: item.$3,
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                             onTap: () => onDestinationSelected(index),
-                            child: AnimatedContainer(
-                              duration: disableAnimations
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 180),
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(12),
-                                color: selectedIndex == index
-                                    ? (light
-                                          ? palette.selection
-                                          : const Color(0x22ffffff))
-                                    : Colors.transparent,
-                                border: Border.all(
-                                  color: selectedIndex == index
-                                      ? (light
-                                            ? palette.border
-                                            : const Color(0x30ffffff))
-                                      : Colors.transparent,
-                                ),
-                              ),
-                              child: Icon(
-                                selectedIndex == index ? item.$2 : item.$1,
-                                size: 21,
-                                color: selectedIndex == index
-                                    ? selectedFg
-                                    : unselected,
+                            child: Padding(
+                              padding: showVerticalLabels
+                                  ? const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 4,
+                                    )
+                                  : EdgeInsets.zero,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  AnimatedContainer(
+                                    duration: disableAnimations
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 180),
+                                    width: 48,
+                                    height: showVerticalLabels ? 36 : 48,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(14),
+                                      color: selectedIndex == index
+                                          ? (light
+                                                ? palette.selection
+                                                : const Color(0x22ffffff))
+                                          : Colors.transparent,
+                                      border: Border.all(
+                                        color: selectedIndex == index
+                                            ? (light
+                                                  ? palette.border
+                                                  : const Color(0x30ffffff))
+                                            : Colors.transparent,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      selectedIndex == index
+                                          ? item.$2
+                                          : item.$1,
+                                      size: 22,
+                                      color: selectedIndex == index
+                                          ? selectedFg
+                                          : unselected,
+                                    ),
+                                  ),
+                                  if (showVerticalLabels) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      item.$3,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: selectedIndex == index
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: selectedIndex == index
+                                            ? selectedFg
+                                            : unselected,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ),
@@ -855,69 +956,82 @@ class GlassNavigationBar extends StatelessWidget {
     }
 
     return LiquidGlassCard(
-      borderRadius: 23,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+      borderRadius: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       gradient: cardGradient,
       borderColor: cardBorder,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 58),
+        constraints: const BoxConstraints(minHeight: 60),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
             for (final (index, item) in items.indexed)
               Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () => onDestinationSelected(index),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedContainer(
-                        duration: disableAnimations
-                            ? Duration.zero
-                            : const Duration(milliseconds: 220),
-                        width: 48,
-                        height: 31,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20),
-                          color: selectedIndex == index
-                              ? (light
-                                    ? palette.selection
-                                    : const Color(0x22ffffff))
-                              : Colors.transparent,
-                          border: Border.all(
-                            color: selectedIndex == index
-                                ? (light
-                                      ? palette.border
-                                      : const Color(0x36ffffff))
-                                : Colors.transparent,
+                child: Semantics(
+                  button: true,
+                  selected: selectedIndex == index,
+                  label: item.$3,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => onDestinationSelected(index),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AnimatedContainer(
+                            duration: disableAnimations
+                                ? Duration.zero
+                                : const Duration(milliseconds: 220),
+                            width: 48,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              color: selectedIndex == index
+                                  ? (light
+                                        ? palette.selection
+                                        : const Color(0x22ffffff))
+                                  : Colors.transparent,
+                              border: Border.all(
+                                color: selectedIndex == index
+                                    ? (light
+                                          ? palette.border
+                                          : const Color(0x36ffffff))
+                                    : Colors.transparent,
+                              ),
+                            ),
+                            child: Icon(
+                              selectedIndex == index ? item.$2 : item.$1,
+                              size: 20,
+                              color: selectedIndex == index
+                                  ? selectedFg
+                                  : unselected,
+                            ),
                           ),
-                        ),
-                        child: Icon(
-                          selectedIndex == index ? item.$2 : item.$1,
-                          size: 20,
-                          color: selectedIndex == index
-                              ? selectedFg
-                              : unselected,
-                        ),
+                          const SizedBox(height: 3),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                item.$3,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: selectedIndex == index
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: selectedIndex == index
+                                      ? selectedFg
+                                      : unselected,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        item.$3,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: selectedIndex == index
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: selectedIndex == index
-                              ? selectedFg
-                              : unselected,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

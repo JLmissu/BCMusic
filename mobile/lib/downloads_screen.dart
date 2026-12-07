@@ -5,13 +5,6 @@ import 'app_theme.dart';
 import 'models.dart';
 import 'storage_summary.dart';
 
-const _sectionStyle = TextStyle(
-  fontSize: 9.5,
-  letterSpacing: 1.8,
-  color: Color(0xffa1a1aa),
-  fontWeight: FontWeight.w600,
-);
-
 /// Shows what the offline library uses, deletes downloads in bulk and retries
 /// the ones that failed.
 class DownloadsScreen extends StatefulWidget {
@@ -39,6 +32,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             child: const Text('Huỷ'),
           ),
           TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(action),
           ),
@@ -169,7 +165,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 style: TextStyle(color: palette.muted),
               )
             else ...[
-              const Text('ĐÃ TẢI · LỚN NHẤT TRƯỚC', style: _sectionStyle),
+              Text(
+                'Đã tải · Lớn nhất trước',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: palette.muted,
+                ),
+              ),
               for (final track in ready)
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
@@ -197,7 +200,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             ],
             if (active.isNotEmpty || failed.isNotEmpty) ...[
               const SizedBox(height: 18),
-              const Text('ĐANG TẢI / LỖI', style: _sectionStyle),
+              Text(
+                'Đang tải / lỗi',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: palette.muted,
+                ),
+              ),
               for (final track in [...active, ...failed])
                 ListTile(
                   contentPadding: EdgeInsets.zero,

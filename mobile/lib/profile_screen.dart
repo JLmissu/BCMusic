@@ -173,24 +173,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     : AccountAvatar(account: account, size: 76),
                               ),
                               const SizedBox(height: 16),
-                              const Text(
-                                'YOUR PERSONAL MUSIC SPACE',
+                              Text(
+                                account.name,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 9,
-                                  letterSpacing: 1.8,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xffac92c1),
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Chào ${account.name}.',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 23,
+                                  fontSize: 22,
                                   fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.6,
+                                  letterSpacing: -0.5,
+                                  color: context.palette.text,
                                 ),
                               ),
                               if (account.username.isNotEmpty) ...[
@@ -211,10 +201,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 16,
                                 ),
-                                decoration: const BoxDecoration(
+                                decoration: BoxDecoration(
                                   border: Border.symmetric(
                                     horizontal: BorderSide(
-                                      color: Color(0x14ffffff),
+                                      color: context.palette.border,
                                     ),
                                   ),
                                 ),
@@ -305,8 +295,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 OutlinedButton.icon(
                                   style: OutlinedButton.styleFrom(
                                     shape: const StadiumBorder(),
-                                    side: const BorderSide(
-                                      color: Color(0x36c2b4dd),
+                                    side: BorderSide(
+                                      color: context.palette.border,
                                     ),
                                   ),
                                   onPressed: _platform == null
@@ -372,11 +362,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           const SizedBox(height: 8),
                           if (favorites.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 12),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
                               child: Text(
                                 'Chưa có bài hát yêu thích.',
-                                style: TextStyle(color: Color(0xff8e849e)),
+                                style: TextStyle(color: context.palette.muted),
                               ),
                             ),
                           for (final song in favorites)
@@ -395,11 +385,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           const SizedBox(height: 8),
                           if (playlists.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 12),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
                               child: Text(
                                 'Chưa có playlist trên web.',
-                                style: TextStyle(color: Color(0xff8e849e)),
+                                style: TextStyle(color: context.palette.muted),
                               ),
                             ),
                           for (final playlist in playlists)
@@ -419,11 +409,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         const SizedBox(height: 8),
                         if (local.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
                             child: Text(
                               'Chưa có playlist trên thiết bị.',
-                              style: TextStyle(color: Color(0xff8e849e)),
+                              style: TextStyle(color: context.palette.muted),
                             ),
                           ),
                         for (final playlist in local)
@@ -638,25 +628,26 @@ class _ProfileStatItem extends StatelessWidget {
   final String value, label;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: Color(0xffd6bee7),
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: palette.text,
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11, color: Color(0xff9c8aa9)),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 4),
+          Text(label, style: TextStyle(fontSize: 11.5, color: palette.muted)),
+        ],
+      ),
+    );
+  }
 }
 
 class AccountAvatar extends StatelessWidget {

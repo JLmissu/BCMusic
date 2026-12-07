@@ -112,6 +112,8 @@ Widget? localArtwork(
   double? size,
   int? cacheWidth,
   bool gaplessPlayback = false,
+  FilterQuality filterQuality = FilterQuality.low,
+  bool isAntiAlias = false,
   required ImageErrorWidgetBuilder errorBuilder,
 }) {
   if (path == null || path.isEmpty) return null;
@@ -121,6 +123,8 @@ Widget? localArtwork(
     height: size,
     cacheWidth: cacheWidth,
     gaplessPlayback: gaplessPlayback,
+    filterQuality: filterQuality,
+    isAntiAlias: isAntiAlias,
     fit: BoxFit.cover,
     errorBuilder: errorBuilder,
   );

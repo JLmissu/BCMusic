@@ -373,6 +373,7 @@ class AppPreferences {
     this.wallpaperPath = '',
     this.wallpaperBlur = 16,
     this.wallpaperDim = 46,
+    this.uiScale = 100,
   });
 
   final bool light, motion;
@@ -386,9 +387,13 @@ class AppPreferences {
   final String wallpaperPath;
   final int wallpaperBlur;
   final int wallpaperDim;
+  final int uiScale;
   static const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
   static const downloadQualities = ['economy', 'standard', 'high'];
   static const backgroundModes = ['dynamic', 'custom', 'off'];
+  static const minUiScale = 75;
+  static const maxUiScale = 125;
+  static const uiScaleStep = 5;
 
   bool get hasCustomWallpaper =>
       backgroundMode == 'custom' && wallpaperPath.isNotEmpty;
@@ -406,6 +411,7 @@ class AppPreferences {
     'wallpaperPath': wallpaperPath,
     'wallpaperBlur': wallpaperBlur,
     'wallpaperDim': wallpaperDim,
+    'uiScale': uiScale,
   };
 
   factory AppPreferences.fromMap(Map<Object?, Object?> data) {
@@ -413,6 +419,10 @@ class AppPreferences {
     final repeat = data['repeatMode'] as String?;
     final quality = data['downloadQuality'] as String?;
     final bgMode = data['backgroundMode'] as String?;
+    final rawScale = ((data['uiScale'] as num?)?.round() ?? 100).clamp(
+      minUiScale,
+      maxUiScale,
+    );
     return AppPreferences(
       light: data['light'] == true,
       volume: ((data['volume'] as num?)?.toInt() ?? 100).clamp(0, 100),
@@ -426,6 +436,7 @@ class AppPreferences {
       wallpaperPath: (data['wallpaperPath'] as String? ?? '').trim(),
       wallpaperBlur: ((data['wallpaperBlur'] as num?)?.toInt() ?? 16).clamp(0, 40),
       wallpaperDim: ((data['wallpaperDim'] as num?)?.toInt() ?? 46).clamp(0, 80),
+      uiScale: rawScale,
     );
   }
 }

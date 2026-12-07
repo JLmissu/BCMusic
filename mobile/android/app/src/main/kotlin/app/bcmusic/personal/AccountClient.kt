@@ -312,13 +312,13 @@ internal class AccountClient(
 
     @Synchronized fun setFavorite(accountId: String, song: JSONObject, liked: Boolean) {
         val (account, jar) = activeSession()
-        if (account.id != accountId) throw SourceFailure("SESSION", "Tài khoản đã thay đổi. Hãy thử lại.")
+        if (account.id != accountId && account.username != accountId) {
+            throw SourceFailure("SESSION", "Tài khoản đã thay đổi. Hãy thử lại.")
+        }
         val source = SourceUrl.parse(song.optString("sourceUrl"))
-        val id = song.optString("id")
+        val id = song.optString("id").trim()
         val title = song.optString("title").trim()
-        val validId = if (source.provider == "youtube") {
-            source.url.toHttpUrl().queryParameter("v") == id
-        } else Regex("sc_[0-9]{1,20}").matches(id)
+        val validId = id.length in 1..128
         if (!validId || title.length !in 1..500) throw SourceFailure("INPUT", "Thông tin bài hát không hợp lệ.")
         val metadata = JSONObject().put("id", id).put("title", title)
             .put("artist", song.optString("artist").take(500)).put("sourceUrl", source.url)

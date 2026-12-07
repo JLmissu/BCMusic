@@ -210,7 +210,7 @@ void main() {
           ),
         );
 
-        for (final stepMs in [0, 220, 330, 300]) {
+        for (final stepMs in [0, 160, 200]) {
           await tester.pump(Duration(milliseconds: stepMs));
           expect(tester.takeException(), isNull);
         }

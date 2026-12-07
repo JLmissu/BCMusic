@@ -28,6 +28,11 @@ class MusicController extends ChangeNotifier {
   MusicController(this.platform);
   final MusicPlatform platform;
   final lightTheme = ValueNotifier<bool>(false);
+  final appearance = ValueNotifier<({bool light, bool customWallpaper, int uiScale})>((
+    light: false,
+    customWallpaper: false,
+    uiScale: 100,
+  ));
   final ValueNotifier<PlaybackProgress> playbackProgress = ValueNotifier(
     const PlaybackProgress(),
   );
@@ -314,6 +319,7 @@ class MusicController extends ChangeNotifier {
         _pendingYouTubeConnect = false;
         youtubeRevision++;
       } else {
+        unawaited(refreshFavorites());
         unawaited(refreshYouTubeStatus());
       }
     } else if (key != null && _pendingYouTubeConnect) {
@@ -343,6 +349,11 @@ class MusicController extends ChangeNotifier {
       }
     }
     lightTheme.value = next.preferences.light;
+    appearance.value = (
+      light: next.preferences.light,
+      customWallpaper: next.preferences.hasCustomWallpaper,
+      uiScale: next.preferences.uiScale,
+    );
     loading = !next.initialized;
     _notify();
     if (next.incomingText != null && next.shareSequence > _shareSequence) {
@@ -946,10 +957,29 @@ class MusicController extends ChangeNotifier {
 
   String? _favoriteId(OfflineTrack track) {
     if (track.provider == 'youtube') {
-      return Uri.tryParse(track.sourceUrl)?.queryParameters['v'];
+      final uri = Uri.tryParse(track.sourceUrl);
+      final queryId = uri?.queryParameters['v']?.trim();
+      if (queryId != null && queryId.isNotEmpty) return queryId;
+      if (uri != null) {
+        final host = uri.host.toLowerCase();
+        if (host == 'youtu.be' && uri.pathSegments.isNotEmpty) {
+          return uri.pathSegments.first;
+        }
+        if (uri.pathSegments.length >= 2 &&
+            const {'shorts', 'embed', 'live'}.contains(uri.pathSegments[0])) {
+          return uri.pathSegments[1];
+        }
+      }
+      final ytMatch = RegExp(r'^youtube_([A-Za-z0-9_-]{11})$').firstMatch(
+        track.id,
+      );
+      if (ytMatch != null) return ytMatch[1];
+      return track.id.isNotEmpty ? track.id : null;
     }
     final match = RegExp(r'^soundcloud_(\d+)$').firstMatch(track.id);
-    return match == null ? null : 'sc_${match[1]}';
+    if (match != null) return 'sc_${match[1]}';
+    if (RegExp(r'^sc_[A-Za-z0-9_-]+$').hasMatch(track.id)) return track.id;
+    return track.id.isNotEmpty ? 'sc_${track.id}' : null;
   }
 
   bool isLiked(OfflineTrack? track) =>
@@ -1000,16 +1030,19 @@ class MusicController extends ChangeNotifier {
       return false;
     }
     if (_favoriteIds == null || _favoriteLoad != null) await refreshFavorites();
-    final favorites = _favoriteIds;
-    if (favorites == null ||
-        session != _favoriteSession ||
-        savingFavorite ||
-        _disposed) {
+    if (session != _favoriteSession || savingFavorite || _disposed) {
       return false;
+    }
+    final favorites = _favoriteIds ??= <String>{};
+    final liked = !favorites.contains(id);
+    // Optimistically update heart state immediately for responsive feedback.
+    if (liked) {
+      favorites.add(id);
+    } else {
+      favorites.remove(id);
     }
     savingFavorite = true;
     _notify();
-    final liked = !favorites.contains(id);
     final thumbnail =
         track.artworkUrl ??
         (track.provider == 'youtube'
@@ -1023,15 +1056,16 @@ class MusicController extends ChangeNotifier {
         'artist': track.artist,
         'thumbnail': ?thumbnail,
       }, liked);
-      if (session == _favoriteSession) {
-        if (liked) {
-          favorites.add(id);
-        } else {
-          favorites.remove(id);
-        }
-      }
       return true;
     } on Exception {
+      // Roll back optimistic state if sync failed.
+      if (session == _favoriteSession) {
+        if (liked) {
+          favorites.remove(id);
+        } else {
+          favorites.add(id);
+        }
+      }
       return false;
     } finally {
       savingFavorite = false;
@@ -1406,6 +1440,7 @@ class MusicController extends ChangeNotifier {
     _sleepTimer?.cancel();
     lyricsRepository.dispose();
     lightTheme.dispose();
+    appearance.dispose();
     playbackProgress.dispose();
     unawaited(_progressSubscription?.cancel());
     unawaited(_subscription?.cancel());

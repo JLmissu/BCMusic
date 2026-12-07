@@ -36,65 +36,68 @@ class _PlaylistNameDialogState extends State<_PlaylistNameDialog> {
   String _name = '';
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    backgroundColor: const Color(0xff1b1d2b),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(24),
-      side: const BorderSide(color: Color(0x2ed1c2e3)),
-    ),
-    title: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          margin: const EdgeInsets.only(bottom: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(15),
-            color: const Color(0x1abda1e4),
-            border: Border.all(color: const Color(0x28c6ade3)),
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return AlertDialog(
+      backgroundColor: palette.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: palette.border),
+      ),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              color: palette.selection,
+              border: Border.all(color: palette.border),
+            ),
+            child: Icon(
+              Icons.queue_music_rounded,
+              color: palette.action,
+            ),
           ),
-          child: const Icon(
-            Icons.queue_music_rounded,
-            color: Color(0xffc1a6dc),
+          const Text(
+            'Tạo playlist mới',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
+          const SizedBox(height: 6),
+          Text(
+            'Lưu lại những giai điệu dành riêng cho bạn.',
+            style: TextStyle(fontSize: 12.5, color: palette.muted),
+          ),
+        ],
+      ),
+      content: TextField(
+        autofocus: true,
+        maxLength: 80,
+        textInputAction: TextInputAction.done,
+        decoration: const InputDecoration(
+          labelText: 'Tên playlist',
+          hintText: 'Ví dụ: Những ngày rất chill',
         ),
-        const Text(
-          'Một playlist. Một cảm xúc.',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        onChanged: (name) => setState(() => _name = name.trim()),
+        onSubmitted: (_) {
+          if (_name.isNotEmpty) Navigator.pop(context, _name);
+        },
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Hủy'),
         ),
-        const SizedBox(height: 6),
-        Text(
-          'Lưu lại những giai điệu dành riêng cho bạn.',
-          style: TextStyle(fontSize: 12.5, color: context.palette.muted),
+        FilledButton(
+          style: playButtonStyle(context),
+          onPressed: _name.isEmpty ? null : () => Navigator.pop(context, _name),
+          child: const Text('Tạo'),
         ),
       ],
-    ),
-    content: TextField(
-      autofocus: true,
-      maxLength: 80,
-      textInputAction: TextInputAction.done,
-      decoration: const InputDecoration(
-        labelText: 'Tên playlist',
-        hintText: 'Ví dụ: Những ngày rất chill',
-      ),
-      onChanged: (name) => setState(() => _name = name.trim()),
-      onSubmitted: (_) {
-        if (_name.isNotEmpty) Navigator.pop(context, _name);
-      },
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Hủy'),
-      ),
-      FilledButton(
-        style: playButtonStyle(context),
-        onPressed: _name.isEmpty ? null : () => Navigator.pop(context, _name),
-        child: const Text('Tạo'),
-      ),
-    ],
-  );
+    );
+  }
 }
 
 Future<void> pickLocalPlaylist(
@@ -110,7 +113,6 @@ Future<void> pickLocalPlaylist(
   final id = await showDialog<String>(
     context: context,
     builder: (context) => SimpleDialog(
-      backgroundColor: const Color(0xff1b1d2b),
       title: const Text('Thêm vào danh sách phát'),
       children: [
         for (final playlist in playlists)
@@ -147,7 +149,6 @@ Future<void> pickWebPlaylist(
     final selected = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        backgroundColor: const Color(0xff1b1d2b),
         title: const Text('Thêm vào playlist tài khoản'),
         children: [
           for (final playlist in playlists)
@@ -276,15 +277,7 @@ Future<void> promptAddToPlaylist(
                 ),
               ],
             ),
-            Container(
-              height: 1,
-              margin: const EdgeInsets.symmetric(vertical: 16),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0x38baa2d0), Color(0x0affffff)],
-                ),
-              ),
-            ),
+            Divider(height: 32, color: context.palette.border),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Container(
@@ -373,7 +366,6 @@ Future<void> _handleDownloadAndAddToPlaylist(
   final selected = await showDialog<String>(
     context: context,
     builder: (context) => SimpleDialog(
-      backgroundColor: const Color(0xff1b1d2b),
       title: const Text('Chọn playlist offline'),
       children: [
         for (final playlist in playlists)
@@ -479,7 +471,6 @@ Future<void> _handleAddToExistingPlaylist(
   final proceed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      backgroundColor: const Color(0xff1b1d2b),
       title: const Text('Bài chưa có trên máy'),
       content: const Text(
         'Bài hát này chưa được tải về máy nên chưa thể thêm trực tiếp vào playlist offline.\n\n'
@@ -517,38 +508,53 @@ Widget accountSongTile(
   List<PlaybackQueueItem> queue, {
   Widget? trailing,
   bool inPlaylist = false,
-}) => Padding(
-  padding: const EdgeInsets.only(bottom: 6),
-  child: Material(
-    color: const Color(0x88191d28),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
-      side: const BorderSide(color: Color(0x12ffffff)),
-    ),
-    child: ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      leading: TrackArtwork(url: song.artworkUrl, size: 46),
-      title: Text(
-        song.title,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+}) => Builder(
+  builder: (context) {
+    final palette = context.palette;
+    final light = Theme.of(context).brightness == Brightness.light;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: light ? palette.surface : const Color(0xa814151a),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: palette.border),
+        ),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 4,
+          ),
+          leading: TrackArtwork(url: song.artworkUrl, size: 46),
+          title: Text(
+            song.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: palette.text,
+            ),
+          ),
+          subtitle: Text(
+            song.artist,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11.5, color: palette.muted),
+          ),
+          trailing: trailing,
+          onTap: () => controller.playSource(
+            song.url,
+            queue: queue.map((item) => item.url),
+            queueItems: queue,
+            playlistArtworkUrls: inPlaylist
+                ? queue.map((item) => item.artworkUrl)
+                : null,
+          ),
+        ),
       ),
-      subtitle: Text(
-        song.artist,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 11.5, color: Color(0xff8e849e)),
-      ),
-      trailing: trailing,
-      onTap: () => controller.playSource(
-        song.url,
-        queue: queue.map((item) => item.url),
-        queueItems: queue,
-        playlistArtworkUrls: inPlaylist ? queue.map((item) => item.artworkUrl) : null,
-      ),
-    ),
-  ),
+    );
+  },
 );
 
 class AccountPlaylistDetail extends StatefulWidget {
@@ -627,12 +633,11 @@ class _AccountPlaylistDetailState extends State<AccountPlaylistDetail> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
         children: [
-          // .playlist-detail trong App.tsx
           Container(
             padding: const EdgeInsets.only(bottom: 24),
             margin: const EdgeInsets.only(bottom: 20),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0x14ffffff))),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: context.palette.border)),
             ),
             child: Column(
               children: [
@@ -642,17 +647,19 @@ class _AccountPlaylistDetailState extends State<AccountPlaylistDetail> {
                     boxShadow: [
                       BoxShadow(
                         color: isYouTube
-                            ? const Color(0x40ff5c70)
-                            : const Color(0x389e7db0),
-                        blurRadius: 45,
-                        offset: const Offset(0, 8),
+                            ? const Color(0x33ff5c70)
+                            : (light
+                                  ? const Color(0x1f000000)
+                                  : const Color(0x4d000000)),
+                        blurRadius: 36,
+                        offset: const Offset(0, 10),
                       ),
                     ],
                   ),
                   child: PlaylistArtwork(urls: urls, size: 180),
                 ),
-                const SizedBox(height: 20),
-                if (isYouTube)
+                const SizedBox(height: 18),
+                if (isYouTube) ...[
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 11,
@@ -672,35 +679,26 @@ class _AccountPlaylistDetailState extends State<AccountPlaylistDetail> {
                     child: Text(
                       'YouTube · Chỉ đọc',
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: light
                             ? const Color(0xffb8324a)
                             : const Color(0xffff9aa8),
                       ),
                     ),
-                  )
-                else
-                  const Text(
-                    'YOUR PERSONAL PLAYLIST',
-                    style: TextStyle(
-                      fontSize: 9,
-                      letterSpacing: 1.8,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xffa1a1aa),
-                    ),
                   ),
-                const SizedBox(height: 8),
+                  const SizedBox(height: 8),
+                ],
                 Text(
                   widget.playlist.name,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 26,
+                    fontSize: 24,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.8,
+                    letterSpacing: -0.6,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   isYouTube
                       ? '${_entries.length} bài · YouTube'
@@ -708,9 +706,7 @@ class _AccountPlaylistDetailState extends State<AccountPlaylistDetail> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12.5,
-                    color: light
-                        ? context.palette.muted
-                        : const Color(0xffb6a5c4),
+                    color: context.palette.muted,
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -739,7 +735,7 @@ class _AccountPlaylistDetailState extends State<AccountPlaylistDetail> {
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         shape: const StadiumBorder(),
-                        side: const BorderSide(color: Color(0x38c2b4dd)),
+                        side: BorderSide(color: context.palette.border),
                       ),
                       onPressed: _entries.isEmpty
                           ? null
@@ -1081,83 +1077,81 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     return CustomScrollView(
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 130),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
           sliver: SliverList.list(
             children: [
               const Text(
-                'COLLECT YOUR FAVORITE FEELINGS',
-                style: TextStyle(
-                  fontSize: 9.5,
-                  letterSpacing: 1.8,
-                  color: Color(0xffa1a1aa),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
                 'Playlist của bạn',
                 style: TextStyle(
-                  fontSize: 28,
+                  fontSize: 26,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: -0.8,
+                  letterSpacing: -0.7,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
-                'Mỗi playlist, một câu chuyện. Viết nên câu chuyện của bạn.',
+                'Quản lý danh sách phát đồng bộ và lưu offline.',
                 style: TextStyle(color: context.palette.muted, fontSize: 12.5),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
 
               // 1. Playlist tài khoản (.playlist-section)
               if (_collections != null) ...[
                 Row(
                   children: [
-                    Flexible(
-                      child: Text(
-                        'Playlist tài khoản',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Playlist tài khoản',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          if (controller.youtubeStatus.connected) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color:
+                                    Theme.of(context).brightness ==
+                                        Brightness.light
+                                    ? const Color(0xffffeef1)
+                                    : const Color(0x2eff5c70),
+                                border: Border.all(
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.light
+                                      ? const Color(0x57d6455d)
+                                      : const Color(0x57ff5c70),
+                                ),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                '+ YouTube',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.light
+                                      ? const Color(0xffb8324a)
+                                      : const Color(0xffff9aa8),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    if (controller.youtubeStatus.connected) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color:
-                              Theme.of(context).brightness == Brightness.light
-                              ? const Color(0xffffeef1)
-                              : const Color(0x2eff5c70),
-                          border: Border.all(
-                            color:
-                                Theme.of(context).brightness == Brightness.light
-                                ? const Color(0x57d6455d)
-                                : const Color(0x57ff5c70),
-                          ),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text(
-                          '+ YouTube',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color:
-                                Theme.of(context).brightness == Brightness.light
-                                ? const Color(0xffb8324a)
-                                : const Color(0xffff9aa8),
-                          ),
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
                     IconButton(
                       tooltip: 'Làm mới playlist tài khoản',
                       onPressed: _refreshAccount,
@@ -1340,22 +1334,41 @@ class _PlaylistCard extends StatelessWidget {
                   ),
                 if (onPlay != null && count > 0)
                   Positioned(
-                    right: 8,
-                    bottom: 8,
-                    child: GestureDetector(
-                      onTap: onPlay,
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0x45ffffff),
-                          border: Border.all(color: const Color(0x66ffffff)),
-                        ),
-                        child: const Icon(
-                          Icons.play_arrow_rounded,
-                          size: 20,
-                          color: Colors.white,
+                    right: 2,
+                    bottom: 2,
+                    child: Semantics(
+                      button: true,
+                      label: 'Phát $name',
+                      child: Tooltip(
+                        message: 'Phát $name',
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: onPlay,
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Center(
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: const Color(0xd809090b),
+                                    border: Border.all(
+                                      color: const Color(0x66ffffff),
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.play_arrow_rounded,
+                                    size: 20,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -1379,10 +1392,7 @@ class _PlaylistCard extends StatelessWidget {
                   '$count bài hát · ${offline ? "Trên thiết bị" : "Tài khoản"}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: light ? palette.muted : const Color(0xff8c839a),
-              ),
+              style: TextStyle(fontSize: 11.5, color: palette.muted),
             ),
           ],
         ),
@@ -1391,70 +1401,75 @@ class _PlaylistCard extends StatelessWidget {
   }
 }
 
-/// Thẻ tạo Playlist mới (.playlist-create trong App.tsx)
+/// Thẻ tạo Playlist mới
 class _PlaylistCreateCard extends StatelessWidget {
   const _PlaylistCreateCard({required this.width, required this.onTap});
   final double width;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: width,
-    height: width + 48,
-    child: Material(
-      color: const Color(0x06a591c3),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0x36ba9be2)),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0x18a591c3),
-                    border: Border.all(color: const Color(0x2ec1a5e2)),
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final light = Theme.of(context).brightness == Brightness.light;
+    final textHeight = MediaQuery.textScalerOf(context).scale(42);
+    return SizedBox(
+      width: width,
+      height: (width - 22) + 22 + 12 + textHeight,
+      child: Material(
+        color: light ? palette.surface : const Color(0x8814151a),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: palette.border),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: palette.selection,
+                      border: Border.all(color: palette.border),
+                    ),
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: 24,
+                      color: palette.action,
+                    ),
                   ),
-                  child: const Icon(
-                    Icons.add_rounded,
-                    size: 24,
-                    color: Color(0xffac96c5),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Tạo playlist mới',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: palette.text,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Tạo một cảm xúc mới',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xffb9aacb),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Lưu bài hát yêu thích của bạn',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11.5, color: palette.muted),
                   ),
-                ),
-                const SizedBox(height: 5),
-                const Text(
-                  'Playlist của bạn bắt đầu từ đây',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 10.5, color: Color(0xff6d637b)),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class PlaylistDetail extends StatelessWidget {
@@ -1506,7 +1521,6 @@ class PlaylistDetail extends StatelessWidget {
     final track = await showDialog<OfflineTrack>(
       context: context,
       builder: (context) => SimpleDialog(
-        backgroundColor: const Color(0xff1b1d2b),
         title: const Text('Chọn bài đã tải'),
         children: [
           for (final item in tracks)
@@ -1547,6 +1561,8 @@ class PlaylistDetail extends StatelessWidget {
           .where((item) => !(playlist?.trackIds.contains(item.id) ?? false))
           .toList();
       final queue = tracks.map((track) => track.id).toList();
+      final palette = context.palette;
+      final light = Theme.of(context).brightness == Brightness.light;
       return Scaffold(
         appBar: AppBar(
           title: Text(playlist?.name ?? 'Playlist'),
@@ -1569,108 +1585,92 @@ class PlaylistDetail extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.only(bottom: 24),
                 margin: const EdgeInsets.only(bottom: 20),
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: Color(0x14ffffff))),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: palette.border)),
                 ),
                 child: Column(
                   children: [
                     Container(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(19),
-                        boxShadow: const [
+                        boxShadow: [
                           BoxShadow(
-                            color: Color(0x389e7db0),
-                            blurRadius: 45,
-                            offset: Offset(0, 8),
+                            color: light
+                                ? const Color(0x1f000000)
+                                : const Color(0x4d000000),
+                            blurRadius: 36,
+                            offset: const Offset(0, 10),
                           ),
                         ],
                       ),
                       child: PlaylistArtwork(tracks: tracks, size: 180),
                     ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'OFFLINE PLAYLIST',
-                      style: TextStyle(
-                        fontSize: 9,
-                        letterSpacing: 1.8,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xffa1a1aa),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 18),
                     Text(
                       playlist.name,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        fontSize: 26,
+                        fontSize: 24,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: -0.8,
+                        letterSpacing: -0.6,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Text(
                       '${tracks.length} bài hát · ${formatTime(tracks.fold<int>(0, (total, track) => total + track.durationMs))}',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Color(0xffb6a5c4),
-                      ),
+                      style: TextStyle(fontSize: 12.5, color: palette.muted),
                     ),
-                    const SizedBox(height: 20),
-                    Row(
+                    const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      alignment: WrapAlignment.center,
                       children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            style: playButtonStyle(context),
-                            onPressed: tracks.isEmpty
-                                ? null
-                                : () => controller.play(
-                                    tracks.first,
-                                    queueIds: queue,
+                        FilledButton.icon(
+                          style: playButtonStyle(context),
+                          onPressed: tracks.isEmpty
+                              ? null
+                              : () => controller.play(
+                                  tracks.first,
+                                  queueIds: queue,
+                                  playlistId: playlistId,
+                                ),
+                          icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                          label: const Text('Phát'),
+                        ),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            shape: const StadiumBorder(),
+                            side: BorderSide(color: palette.border),
+                          ),
+                          onPressed: tracks.isEmpty
+                              ? null
+                              : () {
+                                  final shuffled = List<OfflineTrack>.from(
+                                    tracks,
+                                  )..shuffle();
+                                  controller.play(
+                                    shuffled.first,
+                                    queueIds: shuffled
+                                        .map((t) => t.id)
+                                        .toList(),
                                     playlistId: playlistId,
-                                  ),
-                            icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                            label: const Text('Phát'),
-                          ),
+                                  );
+                                },
+                          icon: const Icon(Icons.shuffle_rounded, size: 17),
+                          label: const Text('Trộn bài'),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              shape: const StadiumBorder(),
-                              side: const BorderSide(color: Color(0x38c2b4dd)),
-                            ),
-                            onPressed: tracks.isEmpty
-                                ? null
-                                : () {
-                                    final shuffled = List<OfflineTrack>.from(
-                                      tracks,
-                                    )..shuffle();
-                                    controller.play(
-                                      shuffled.first,
-                                      queueIds: shuffled
-                                          .map((t) => t.id)
-                                          .toList(),
-                                      playlistId: playlistId,
-                                    );
-                                  },
-                            icon: const Icon(Icons.shuffle_rounded, size: 17),
-                            label: const Text('Trộn bài'),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            shape: const StadiumBorder(),
+                            side: BorderSide(color: palette.border),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              shape: const StadiumBorder(),
-                              side: const BorderSide(color: Color(0x38c2b4dd)),
-                            ),
-                            onPressed: available.isEmpty
-                                ? null
-                                : () => _add(context, available),
-                            icon: const Icon(Icons.add_rounded, size: 17),
-                            label: const Text('Thêm bài'),
-                          ),
+                          onPressed: available.isEmpty
+                              ? null
+                              : () => _add(context, available),
+                          icon: const Icon(Icons.add_rounded, size: 17),
+                          label: const Text('Thêm bài'),
                         ),
                       ],
                     ),
@@ -1688,14 +1688,16 @@ class PlaylistDetail extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Material(
                     color: controller.playback.trackId == track.id
-                        ? const Color(0x24a38cc5)
-                        : const Color(0x88191d28),
+                        ? (light ? palette.selection : const Color(0x1fffffff))
+                        : (light ? palette.surface : const Color(0xa814151a)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                       side: BorderSide(
                         color: controller.playback.trackId == track.id
-                            ? const Color(0x40c2a6de)
-                            : const Color(0x12ffffff),
+                            ? (light
+                                  ? palette.action.withValues(alpha: 0.35)
+                                  : const Color(0x38ffffff))
+                            : palette.border,
                       ),
                     ),
                     child: ListTile(
@@ -1708,19 +1710,17 @@ class PlaylistDetail extends StatelessWidget {
                         track.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
+                          color: palette.text,
                         ),
                       ),
                       subtitle: Text(
                         track.artist,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: Color(0xff8e849e),
-                        ),
+                        style: TextStyle(fontSize: 11.5, color: palette.muted),
                       ),
                       selected: controller.playback.trackId == track.id,
                       onTap: () => controller.play(track, queueIds: queue, playlistId: playlistId),
@@ -1793,14 +1793,29 @@ class PlaylistArtwork extends StatelessWidget {
       final (path, url) = covers.first;
       return TrackArtwork(path: path, url: url, size: size);
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
-      child: SizedBox.square(
-        dimension: size,
-        child: Wrap(
+    final tileSize = size / 2;
+    Widget tile((String?, String?) cover) => Expanded(
+      child: TrackArtwork(
+        path: cover.$1,
+        url: cover.$2,
+        size: tileSize,
+        borderRadius: 0,
+        showBorder: false,
+      ),
+    );
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.palette.border),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(13),
+        child: Column(
           children: [
-            for (final (path, url) in covers.take(4))
-              TrackArtwork(path: path, url: url, size: size / 2),
+            Expanded(child: Row(children: [tile(covers[0]), tile(covers[1])])),
+            Expanded(child: Row(children: [tile(covers[2]), tile(covers[3])])),
           ],
         ),
       ),

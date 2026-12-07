@@ -55,58 +55,109 @@ class BCMusicApp extends StatelessWidget {
   final bool showSplash;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-    valueListenable: controller.lightTheme,
-    builder: (context, light, child) => MaterialApp(
-      title: 'BCMusic',
-      debugShowCheckedModeBanner: false,
-      theme: bcmusicTheme(light: light),
-      builder: (context, child) {
-        final media = MediaQuery.of(context);
-        final scaler = textScaler ?? media.textScaler;
-        if (!phonePreview || media.size.width <= 460) {
-          return MediaQuery(
-            data: media.copyWith(textScaler: scaler),
-            child: child!,
-          );
-        }
-        final width = (media.size.height * .474).clamp(320.0, 440.0).toDouble();
-        return ColoredBox(
-          color: const Color(0xff07080d),
-          child: Center(
-            child: Container(
-              width: width,
-              height: media.size.height,
-              decoration: BoxDecoration(
-                border: Border.symmetric(
-                  vertical: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.08),
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<({bool light, bool customWallpaper, int uiScale})>(
+        valueListenable: controller.appearance,
+        builder: (context, appearance, child) {
+          final light = appearance.light;
+          final scale =
+              appearance.uiScale.clamp(75, 125).toDouble() / 100.0;
+          return MaterialApp(
+            title: 'BCMusic',
+            debugShowCheckedModeBanner: false,
+            theme: bcmusicTheme(
+              light: light,
+              customWallpaper: appearance.customWallpaper,
+            ),
+            builder: (context, child) {
+              final media = MediaQuery.of(context);
+              final scaler = textScaler ?? media.textScaler;
+
+              Widget applyZoom(Widget content, Size viewportSize) {
+                if (scale == 1.0 ||
+                    viewportSize.width <= 0 ||
+                    viewportSize.height <= 0) {
+                  return MediaQuery(
+                    data: media.copyWith(
+                      size: viewportSize,
+                      textScaler: scaler,
+                    ),
+                    child: content,
+                  );
+                }
+                final scaledMedia = media.copyWith(
+                  size: Size(
+                    viewportSize.width / scale,
+                    viewportSize.height / scale,
+                  ),
+                  devicePixelRatio: media.devicePixelRatio * scale,
+                  padding: media.padding / scale,
+                  viewPadding: media.viewPadding / scale,
+                  viewInsets: media.viewInsets / scale,
+                  systemGestureInsets: media.systemGestureInsets / scale,
+                  textScaler: scaler,
+                );
+                return FittedBox(
+                  fit: BoxFit.fill,
+                  child: SizedBox(
+                    width: viewportSize.width / scale,
+                    height: viewportSize.height / scale,
+                    child: MediaQuery(data: scaledMedia, child: content),
+                  ),
+                );
+              }
+
+              if (!phonePreview || media.size.width <= 460) {
+                return applyZoom(child!, media.size);
+              }
+              final width =
+                  (media.size.height * .474).clamp(320.0, 440.0).toDouble();
+              return ColoredBox(
+                color: const Color(0xff07080d),
+                child: Center(
+                  child: Container(
+                    width: width,
+                    height: media.size.height,
+                    decoration: BoxDecoration(
+                      border: Border.symmetric(
+                        vertical: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x66000000),
+                          blurRadius: 40,
+                        ),
+                      ],
+                    ),
+                    child: ClipRect(
+                      child: applyZoom(
+                        child!,
+                        Size(width, media.size.height),
+                      ),
+                    ),
                   ),
                 ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x66000000),
-                    blurRadius: 40,
-                  ),
-                ],
+              );
+            },
+            home: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle(
+                statusBarColor: Colors.transparent,
+                statusBarIconBrightness:
+                    light ? Brightness.dark : Brightness.light,
+                statusBarBrightness: light ? Brightness.light : Brightness.dark,
+                systemNavigationBarColor: Colors.transparent,
+                systemNavigationBarDividerColor: Colors.transparent,
+                systemNavigationBarIconBrightness:
+                    light ? Brightness.dark : Brightness.light,
               ),
-              child: ClipRect(
-                child: MediaQuery(
-                  data: media.copyWith(
-                    size: Size(width, media.size.height),
-                    textScaler: scaler,
-                  ),
-                  child: child!,
-                ),
+              child: SplashOverlay(
+                enabled: showSplash,
+                child: AppShell(controller: controller, discovery: discovery),
               ),
             ),
-          ),
-        );
-      },
-      home: SplashOverlay(
-        enabled: showSplash,
-        child: AppShell(controller: controller, discovery: discovery),
-      ),
-    ),
-  );
+          );
+        },
+      );
 }

@@ -186,8 +186,14 @@ void main() {
 
     platform.updates.add(const LibrarySnapshot(preferences: AppPreferences(light: true)));
     await tester.pumpAndSettle();
-    final sheet = find.descendant(of: find.byType(BottomSheet), matching: find.byType(Material));
-    expect(tester.widget<Material>(sheet.first).color, AppPalette.light.surface);
+    final settingsScaffold = find.ancestor(
+      of: find.byType(SettingsScreen),
+      matching: find.byType(Scaffold),
+    );
+    expect(
+      Theme.of(tester.element(settingsScaffold.first)).scaffoldBackgroundColor,
+      AppPalette.light.background,
+    );
     expect(tester.widget<Text>(find.text('Âm lượng')).style?.color, AppPalette.light.text);
 
     await tester.pumpWidget(const SizedBox());
@@ -341,7 +347,7 @@ void main() {
     await platform.updates.close();
   });
 
-  testWidgets('feed shows five rows and scrolls to the tenth', (tester) async {
+  testWidgets('feed shows five rows initially and expands to the tenth without nested scroll', (tester) async {
     final songs = List.generate(
       12,
       (index) => DiscoverySong(
@@ -354,24 +360,27 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: FeedRows(
-            section: FeedSection(songs: songs, loading: false),
-            ranked: true,
-            onPlay: (_, queue) => playedQueue = queue,
-            onRetry: () {},
+          body: SingleChildScrollView(
+            child: FeedRows(
+              section: FeedSection(songs: songs, loading: false),
+              ranked: true,
+              onPlay: (_, queue) => playedQueue = queue,
+              onRetry: () {},
+            ),
           ),
         ),
       ),
     );
-    final list = find.byType(ListView);
+    expect(find.byType(ListView), findsNothing);
     expect(find.text('Bài 5').hitTestable(), findsOneWidget);
-    expect(find.text('Bài 6').hitTestable(), findsNothing);
-    await tester.scrollUntilVisible(find.text('Bài 10'), 190);
+    expect(find.text('Bài 6'), findsNothing);
+    await tester.ensureVisible(find.text('Xem thêm 5 bài'));
+    await tester.tap(find.text('Xem thêm 5 bài'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Bài 10'));
     await tester.tap(find.text('Bài 10'));
     expect(playedQueue, hasLength(10));
     expect(find.text('Bài 11'), findsNothing);
-    expect(tester.getSize(list).height, lessThan(400));
   });
 
   testWidgets('signed-in account menu opens the current profile', (
@@ -414,10 +423,8 @@ void main() {
       BCMusicApp(controller: controller, discovery: discovery),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Chạm cảm xúc', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.byType(ListeningHero), findsOneWidget);
+    expect(find.textContaining('Chào buổi'), findsOneWidget);
     await tester.tap(find.text('Thư viện'));
     await tester.pumpAndSettle();
     expect(find.text('BCMusic'), findsOneWidget);

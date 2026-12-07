@@ -116,7 +116,8 @@ class SoundCloudResolver {
                     ),
                     streamUrl = audioUrl,
                     mimeType = format.mimeType,
-                    artworkUrl = track.getString("artwork_url") ?: track.getObject("user")?.getString("avatar_url"),
+                    artworkUrl = (track.getString("artwork_url") ?: track.getObject("user")?.getString("avatar_url"))
+                        ?.replace("-large.", "-t500x500."),
                     quality = quality
                 )
             } catch (_: java.io.IOException) {

@@ -74,6 +74,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final matchBg = _matches(
         'che do nen background wallpaper hinh nen anh tuy chinh nen dong mo toi lop phu',
       );
+      final matchZoom = _matches(
+        'thu phong zoom ti le kich thuoc giao dien phan tram %',
+      );
       final matchLight = _matches('giao dien sang toi theme light dark');
       final matchMotion = _matches('hieu ung song nhac dia xoay chuyen dong motion');
       final matchVolume = _matches('am luong volume tieng');
@@ -86,7 +89,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
       final showAppearance =
           showSection(_SettingsSection.appearance) &&
-          (matchBg || matchLight || matchMotion);
+          (matchBg || matchZoom || matchLight || matchMotion);
       final showPlayback =
           showSection(_SettingsSection.playback) &&
           (matchVolume || matchSpeed || matchCrossfade);
@@ -127,44 +130,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
         required List<Widget> children,
       }) => Padding(
         padding: const EdgeInsets.only(bottom: 16),
-        child: Material(
-          color: palette.raised.withValues(alpha: 0.72),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: palette.border),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(icon, size: 17, color: palette.muted),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: palette.muted,
+        child: Theme(
+          data: palette.customWallpaper
+              ? Theme.of(context).copyWith(canvasColor: Colors.transparent)
+              : Theme.of(context),
+          child: Material(
+            color: palette.cardSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: palette.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(icon, size: 17, color: palette.muted),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: palette.muted,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  for (var i = 0; i < children.length; i++) ...[
+                    if (i > 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Divider(height: 1, color: palette.border),
+                      ),
+                    children[i],
                   ],
-                ),
-                const SizedBox(height: 12),
-                for (var i = 0; i < children.length; i++) ...[
-                  if (i > 0)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Divider(height: 1, color: palette.border),
-                    ),
-                  children[i],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -220,8 +228,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ChoiceChip(
                     showCheckmark: false,
                     label: Text(mode.$2),
-                    backgroundColor: palette.surface,
+                    backgroundColor: palette.tileSurface,
                     selectedColor: palette.selection,
+                    surfaceTintColor: Colors.transparent,
                     side: BorderSide(
                       color: prefs.backgroundMode == mode.$1
                           ? palette.action.withValues(alpha: 0.45)
@@ -248,7 +257,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: palette.surface.withValues(alpha: 0.72),
+                  color: palette.tileSurface,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: palette.border),
                 ),
@@ -439,8 +448,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ChoiceChip(
                   showCheckmark: false,
                   label: Text(playbackSpeedLabel(speed)),
-                  backgroundColor: palette.surface,
+                  backgroundColor: palette.tileSurface,
                   selectedColor: palette.selection,
+                  surfaceTintColor: Colors.transparent,
                   side: BorderSide(
                     color: prefs.speed == speed
                         ? palette.action.withValues(alpha: 0.45)
@@ -577,12 +587,118 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       }
 
+      Widget buildZoomControl() {
+        const presets = [80, 90, 100, 110];
+        final currentScale = prefs.uiScale;
+        void setScale(int next) {
+          final clamped = next.clamp(
+            AppPreferences.minUiScale,
+            AppPreferences.maxUiScale,
+          );
+          if (clamped == currentScale) return;
+          widget.controller.updatePreferences({'uiScale': clamped});
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Thu phóng giao diện',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: palette.text,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                buildValueBadge('$currentScale%'),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  onPressed: currentScale > AppPreferences.minUiScale
+                      ? () => setScale(currentScale - AppPreferences.uiScaleStep)
+                      : null,
+                  child: const Icon(Icons.remove_rounded, size: 18),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Theme(
+                    data: palette.customWallpaper
+                        ? Theme.of(context).copyWith(
+                            canvasColor: Colors.transparent,
+                            colorScheme: Theme.of(context).colorScheme.copyWith(
+                              surface: Colors.transparent,
+                            ),
+                          )
+                        : Theme.of(context),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        for (final preset in presets)
+                          ChoiceChip(
+                            showCheckmark: false,
+                            label: Text('$preset%'),
+                            backgroundColor: palette.tileSurface,
+                            selectedColor: palette.selection,
+                            surfaceTintColor: Colors.transparent,
+                          side: BorderSide(
+                            color: currentScale == preset
+                                ? palette.action.withValues(alpha: 0.45)
+                                : palette.border,
+                          ),
+                          labelStyle: TextStyle(
+                            fontSize: 11.5,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            fontWeight: currentScale == preset
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: currentScale == preset
+                                ? palette.action
+                                : palette.text,
+                          ),
+                            selected: currentScale == preset,
+                            onSelected: (_) => setScale(preset),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  onPressed: currentScale < AppPreferences.maxUiScale
+                      ? () => setScale(currentScale + AppPreferences.uiScaleStep)
+                      : null,
+                  child: const Icon(Icons.add_rounded, size: 18),
+                ),
+              ],
+            ),
+          ],
+        );
+      }
+
       final sectionsContent = <Widget>[
         if (!hasAnyMatch)
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: palette.raised.withValues(alpha: 0.72),
+              color: palette.cardSurface,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: palette.border),
             ),
@@ -626,6 +742,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.palette_outlined,
             children: [
               if (matchBg) buildBackgroundControl(),
+              if (matchZoom) buildZoomControl(),
               if (matchLight)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

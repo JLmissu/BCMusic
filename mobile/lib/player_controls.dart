@@ -289,27 +289,22 @@ class PlayerControls extends StatelessWidget {
                   color: palette.text,
                 ),
               ),
-              const SizedBox(height: 3),
-              ValueListenableBuilder<PlaybackProgress>(
-                valueListenable: controller.playbackProgress,
-                builder: (context, progress, _) {
-                  final posMs = progress.positionMs > 0 || playback.positionMs == 0
-                      ? progress.positionMs
-                      : playback.positionMs;
-                  return Text(
-                    playback.error ??
-                        '${playback.offline ? "Đã tải" : "Trực tuyến"} · ${formatTime(posMs)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: playback.error == null
-                          ? palette.muted
-                          : Theme.of(context).colorScheme.error,
-                    ),
-                  );
-                },
+              const SizedBox(height: 2),
+              Text(
+                playback.error ??
+                    () {
+                      final artist = track?.artist ?? sourceItem?.artist ?? '';
+                      final status = playback.offline ? 'Đã tải' : 'Trực tuyến';
+                      return artist.isEmpty ? status : '$artist · $status';
+                    }(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: playback.error == null
+                      ? palette.muted
+                      : Theme.of(context).colorScheme.error,
+                ),
               ),
             ],
           ),
@@ -401,7 +396,7 @@ class PlayerControls extends StatelessWidget {
     return Builder(
       builder: (cardContext) => LiquidGlassCard(
         borderRadius: isLandscape ? 0 : 17,
-        gradient: light
+        gradient: (light || palette.customWallpaper)
             ? palette.surfaceGradient
             : const LinearGradient(
                 begin: Alignment.topLeft,
@@ -412,7 +407,9 @@ class PlayerControls extends StatelessWidget {
                   Color(0xe80e0f14),
                 ],
               ),
-        borderColor: light ? palette.border : const Color(0x22ffffff),
+        borderColor: (light || palette.customWallpaper)
+            ? palette.border
+            : const Color(0x22ffffff),
         child: isLandscape
             ? _WebPlayerBar(
                 controller: controller,
@@ -497,27 +494,31 @@ class _WebPlayerBarState extends State<_WebPlayerBar> {
                   controller.seek((durMs * pct).round());
                 }
 
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapDown: (d) => seekAt(d.localPosition.dx),
-                  onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
-                  child: SizedBox(
-                    height: 6,
-                    width: double.infinity,
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: Container(
-                        height: 2.5,
-                        width: double.infinity,
-                        color: darkBar
-                            ? const Color(0x22ffffff)
-                            : palette.border,
-                        alignment: Alignment.centerLeft,
-                        child: FractionallySizedBox(
-                          widthFactor: fraction,
-                          child: ColoredBox(
-                            color: playBg,
-                            child: const SizedBox.expand(),
+                return Semantics(
+                  slider: true,
+                  label: 'Thanh tiến trình phát nhạc',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapDown: (d) => seekAt(d.localPosition.dx),
+                    onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
+                    child: SizedBox(
+                      height: 18,
+                      width: double.infinity,
+                      child: Align(
+                        alignment: Alignment.center,
+                        child: Container(
+                          height: 3,
+                          width: double.infinity,
+                          color: darkBar
+                              ? const Color(0x22ffffff)
+                              : palette.border,
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: fraction,
+                            child: ColoredBox(
+                              color: playBg,
+                              child: const SizedBox.expand(),
+                            ),
                           ),
                         ),
                       ),
@@ -529,7 +530,7 @@ class _WebPlayerBarState extends State<_WebPlayerBar> {
           },
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 14, 8),
+          padding: const EdgeInsets.fromLTRB(16, 0, 14, 8),
           child: Row(
             children: [
               // Left: Cover + Title + Artist + Favorite
@@ -610,16 +611,27 @@ class _WebPlayerBarState extends State<_WebPlayerBar> {
                         isSelected: controller.isLiked(track),
                         onPressed: track == null || controller.savingFavorite
                             ? null
-                            : () => controller.toggleLiked(track),
+                            : () async {
+                                if (!await controller.toggleLiked(track) &&
+                                    context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Chưa cập nhật được bài yêu thích. Hãy thử lại.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
                         icon: Icon(
                           Icons.favorite_border_rounded,
                           size: 18,
                           color: muted,
                         ),
-                        selectedIcon: Icon(
+                        selectedIcon: const Icon(
                           Icons.favorite_rounded,
                           size: 18,
-                          color: fg,
+                          color: Color(0xffff4d6d),
                         ),
                       ),
                   ],
@@ -656,29 +668,43 @@ class _WebPlayerBarState extends State<_WebPlayerBar> {
                         color: fg,
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    Tooltip(
-                      message: playback.isPlaying ? 'Tạm dừng' : 'Phát nhạc',
-                      child: GestureDetector(
-                        onTap: controller.togglePlay,
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: playBg,
-                          ),
-                          child: Icon(
-                            playback.isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            size: 23,
-                            color: playFg,
+                    const SizedBox(width: 2),
+                    Semantics(
+                      button: true,
+                      label: playback.isPlaying ? 'Tạm dừng' : 'Phát nhạc',
+                      child: Tooltip(
+                        message: playback.isPlaying ? 'Tạm dừng' : 'Phát nhạc',
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: controller.togglePlay,
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Center(
+                                child: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: playBg,
+                                  ),
+                                  child: Icon(
+                                    playback.isPlaying
+                                        ? Icons.pause_rounded
+                                        : Icons.play_arrow_rounded,
+                                    size: 23,
+                                    color: playFg,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 2),
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       tooltip: 'Bài tiếp',
@@ -855,9 +881,11 @@ class _NowPlayingState extends State<_NowPlaying> {
   String? _loadedLyricsTrackId;
   bool _loadedLyricsDurationKnown = false;
   final ScrollController _lyricsScroll = ScrollController();
+  final Map<int, GlobalKey> _lyricLineKeys = {};
   int _lastActiveLyric = -1;
   bool _userScrollingLyrics = false;
   Timer? _userScrollResumeTimer;
+  double _dismissDragDy = 0;
 
   @override
   void initState() {
@@ -878,6 +906,16 @@ class _NowPlayingState extends State<_NowPlaying> {
 
   void _scrollToLyricIndex(int index) {
     if (index < 0 || !_lyricsScroll.hasClients) return;
+    final keyContext = _lyricLineKeys[index]?.currentContext;
+    if (keyContext != null && keyContext.mounted) {
+      Scrollable.ensureVisible(
+        keyContext,
+        alignment: 0.35,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
     final maxExtent = _lyricsScroll.position.maxScrollExtent;
     final targetOffset = ((index * 56.0) - 110.0).clamp(0.0, maxExtent);
     _lyricsScroll.animateTo(
@@ -943,6 +981,7 @@ class _NowPlayingState extends State<_NowPlaying> {
     _loadingLyrics = true;
     _lyrics = null;
     _lastActiveLyric = -1;
+    _lyricLineKeys.clear();
     _lyricsRepo
         .getLyrics(
           trackId: trackId,
@@ -1103,7 +1142,7 @@ class _NowPlayingState extends State<_NowPlaying> {
   /// Frosted tab-only pill rail matching web `.focus-player-tabs`.
   Widget _buildTabBar(bool disableAnimations, {bool compact = false}) {
     final rail = Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: const Color(0x52121318),
         borderRadius: BorderRadius.circular(999),
@@ -1113,30 +1152,46 @@ class _NowPlayingState extends State<_NowPlaying> {
         children: [
           for (final (idx, label) in _tabTitles.indexed)
             Expanded(
-              child: GestureDetector(
-                onTap: () => _selectPanel(idx),
-                child: AnimatedContainer(
-                  duration: disableAnimations
-                      ? Duration.zero
-                      : const Duration(milliseconds: 200),
-                  padding: EdgeInsets.symmetric(vertical: compact ? 7 : 9),
-                  decoration: BoxDecoration(
+              child: Semantics(
+                button: true,
+                selected: _panel == idx,
+                label: label,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
                     borderRadius: BorderRadius.circular(999),
-                    color: _panel == idx ? Colors.white : Colors.transparent,
-                  ),
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: compact ? 11.5 : 12,
-                      fontWeight: _panel == idx
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: _panel == idx
-                          ? const Color(0xff09090b)
-                          : const Color(0xc8ffffff),
+                    onTap: () => _selectPanel(idx),
+                    child: AnimatedContainer(
+                      duration: disableAnimations
+                          ? Duration.zero
+                          : const Duration(milliseconds: 200),
+                      constraints: BoxConstraints(minHeight: compact ? 32 : 34),
+                      alignment: Alignment.center,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: compact ? 6 : 7,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: _panel == idx
+                            ? Colors.white
+                            : Colors.transparent,
+                      ),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: compact ? 11 : 12,
+                          fontWeight: _panel == idx
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: _panel == idx
+                              ? const Color(0xff09090b)
+                              : const Color(0xc8ffffff),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -1216,12 +1271,11 @@ class _NowPlayingState extends State<_NowPlaying> {
                 ),
                 if (!compact)
                   Text(
-                    player.offline ? 'OFFLINE READY' : 'HIGH QUALITY',
+                    player.offline ? 'Đã tải' : 'Trực tuyến',
                     style: const TextStyle(
-                      color: Color(0xff71717a),
-                      fontSize: 10,
-                      letterSpacing: 1.3,
-                      fontWeight: FontWeight.w600,
+                      color: Color(0xffa1a1aa),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 Text(
@@ -1262,11 +1316,11 @@ class _NowPlayingState extends State<_NowPlaying> {
           },
     icon: const Icon(
       Icons.favorite_border_rounded,
-      color: Color(0xffa1a1aa),
+      color: Color(0xffd4d4d8),
     ),
     selectedIcon: const Icon(
       Icons.favorite_rounded,
-      color: Colors.white,
+      color: Color(0xffff4d6d),
     ),
   );
 
@@ -1362,9 +1416,7 @@ class _NowPlayingState extends State<_NowPlaying> {
       final volume = _volume ?? preferences.volume.toDouble();
       final title = track?.title ?? sourceItem?.title ?? 'Đang phát';
       final artist = track?.artist ?? sourceItem?.artist ?? '';
-      final artworkUrl = player.offline
-          ? track?.artworkUrl
-          : track?.artworkUrl ?? sourceItem?.artworkUrl;
+      final artworkUrl = track?.artworkUrl ?? sourceItem?.artworkUrl;
       final currentTrackId =
           track?.id ??
           (sourceItem != null ? 'source_${sourceItem.url.hashCode}' : null);
@@ -1421,15 +1473,54 @@ class _NowPlayingState extends State<_NowPlaying> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  _buildHeader(
-                                    context,
-                                    track: track,
-                                    sourceItem: sourceItem,
-                                    compact: false,
+                                  GestureDetector(
+                                    behavior: HitTestBehavior.translucent,
+                                    onVerticalDragStart: (_) =>
+                                        _dismissDragDy = 0,
+                                    onVerticalDragUpdate: (details) {
+                                      if (details.delta.dy > 0) {
+                                        _dismissDragDy += details.delta.dy;
+                                      }
+                                    },
+                                    onVerticalDragEnd: (details) {
+                                      final velocity =
+                                          details.primaryVelocity ?? 0;
+                                      if (_dismissDragDy >= 72 ||
+                                          velocity > 600) {
+                                        Navigator.maybePop(context);
+                                      }
+                                      _dismissDragDy = 0;
+                                    },
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Center(
+                                          child: Container(
+                                            width: 36,
+                                            height: 4,
+                                            margin: const EdgeInsets.only(
+                                              bottom: 8,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0x40ffffff),
+                                              borderRadius:
+                                                  BorderRadius.circular(99),
+                                            ),
+                                          ),
+                                        ),
+                                        _buildHeader(
+                                          context,
+                                          track: track,
+                                          sourceItem: sourceItem,
+                                          compact: false,
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  const SizedBox(height: 16),
+                                  const SizedBox(height: 12),
                                   _buildTabBar(disableAnimations),
-                                  const SizedBox(height: 22),
+                                  const SizedBox(height: 18),
                                   AnimatedSwitcher(
                                     duration: disableAnimations
                                         ? Duration.zero
@@ -1519,8 +1610,10 @@ class _NowPlayingState extends State<_NowPlaying> {
                                       child: Text(
                                         error,
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          color: Colors.redAccent,
+                                        style: TextStyle(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.error,
                                         ),
                                       ),
                                     ),
@@ -1539,94 +1632,190 @@ class _NowPlayingState extends State<_NowPlaying> {
   );
 
   /// Compact left-aligned frosted tab pill bar matching web `.focus-player-tabs`:
-  /// `Lời bài hát | Tiếp theo | ⋯` (3-dots menu button replacing the 3rd text tab).
-  Widget _buildLandscapeTabBar(bool disableAnimations) {
+  /// `Lời bài hát | Tiếp theo | ⋯` plus inline `Tìm theo tên khác` when Lyrics is active.
+  Widget _buildLandscapeTabBar(
+    bool disableAnimations, {
+    bool customWallpaper = false,
+    VoidCallback? onSearchLyrics,
+  }) {
     const textTabs = [
       (2, 'Lời bài hát'),
       (1, 'Tiếp theo'),
     ];
-    final rail = Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0x6b121318),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0x22ffffff)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final tab in textTabs)
-            GestureDetector(
-              onTap: () => _selectPanel(tab.$1),
-              child: AnimatedContainer(
-                duration: disableAnimations
-                    ? Duration.zero
-                    : const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 7,
+    final pillFill = customWallpaper
+        ? const Color(0x45121318)
+        : const Color(0x6b121318);
+    final pillBorder = customWallpaper
+        ? const Color(0x30ffffff)
+        : const Color(0x22ffffff);
+
+    Widget wrapFrost(Widget child) => ClipRRect(
+      borderRadius: BorderRadius.circular(9),
+      child: disableAnimations
+          ? child
+          : BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: child,
+            ),
+    );
+
+    final rail = wrapFrost(
+      Container(
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: pillFill,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: pillBorder),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final tab in textTabs)
+              Semantics(
+                button: true,
+                selected: _panel == tab.$1,
+                label: tab.$2,
+                child: GestureDetector(
+                  onTap: () => _selectPanel(tab.$1),
+                  child: AnimatedContainer(
+                    duration: disableAnimations
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    constraints: const BoxConstraints(minHeight: 26),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(7),
+                      color:
+                          _panel == tab.$1 ? Colors.white : Colors.transparent,
+                    ),
+                    child: Text(
+                      tab.$2,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: _panel == tab.$1
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: _panel == tab.$1
+                            ? const Color(0xff09090b)
+                            : const Color(0xd8ffffff),
+                      ),
+                    ),
+                  ),
                 ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  color: _panel == tab.$1 ? Colors.white : Colors.transparent,
-                ),
-                child: Text(
-                  tab.$2,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: _panel == tab.$1
-                        ? FontWeight.w700
-                        : FontWeight.w500,
-                    color: _panel == tab.$1
-                        ? const Color(0xff09090b)
-                        : const Color(0xc8ffffff),
+              ),
+            Semantics(
+              button: true,
+              selected: _panel == 0,
+              label: 'Tùy chọn bài hát',
+              child: Tooltip(
+                message: 'Tùy chọn bài hát',
+                child: GestureDetector(
+                  onTap: () => _selectPanel(0),
+                  child: AnimatedContainer(
+                    duration: disableAnimations
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    constraints: const BoxConstraints(
+                      minWidth: 28,
+                      minHeight: 26,
+                    ),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(7),
+                      color: _panel == 0 ? Colors.white : Colors.transparent,
+                    ),
+                    child: Icon(
+                      Icons.more_horiz_rounded,
+                      size: 15,
+                      color: _panel == 0
+                          ? const Color(0xff09090b)
+                          : const Color(0xd8ffffff),
+                    ),
                   ),
                 ),
               ),
             ),
-          Tooltip(
-            message: 'Tùy chọn bài hát',
-            child: GestureDetector(
-              onTap: () => _selectPanel(0),
-              child: AnimatedContainer(
-                duration: disableAnimations
-                    ? Duration.zero
-                    : const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  color: _panel == 0 ? Colors.white : Colors.transparent,
-                ),
-                child: Icon(
-                  Icons.more_horiz_rounded,
-                  size: 18,
-                  color: _panel == 0
-                      ? const Color(0xff09090b)
-                      : const Color(0xc8ffffff),
-                ),
+          ],
+        ),
+      ),
+    );
+
+    if (onSearchLyrics == null) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: rail,
+        ),
+      );
+    }
+
+    final searchPill = wrapFrost(
+      Material(
+        color: pillFill,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(9),
+          side: BorderSide(color: pillBorder),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onSearchLyrics,
+          child: const SizedBox(
+            height: 30,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.search_rounded,
+                    size: 13,
+                    color: Color(0xe8ffffff),
+                  ),
+                  SizedBox(width: 5),
+                  Text(
+                    'Tìm theo tên khác',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xe8ffffff),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: disableAnimations
-            ? rail
-            : BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                child: rail,
-              ),
-      ),
+
+    return Row(
+      children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: rail,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        searchPill,
+      ],
     );
   }
 
@@ -1680,11 +1869,10 @@ class _NowPlayingState extends State<_NowPlaying> {
               ),
               const SizedBox(width: 12),
               const Text(
-                'NOW PLAYING',
+                'Đang phát',
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  letterSpacing: 1.4,
                   color: Color(0xffa1a1aa),
                 ),
               ),
@@ -1706,42 +1894,56 @@ class _NowPlayingState extends State<_NowPlaying> {
             semanticsLabel: 'Đang chuẩn bị phát',
           ),
 
-        // Center 2-column stage: unified balanced group centered at every viewport size,
-        // with cover top edge strictly flush with the 3-button tab rail.
+        // Center 2-column stage: symmetrically balanced across phones & tablets
+        // with larger square artwork and cover top edge flush with the tab rail.
         Expanded(
           child: LayoutBuilder(
             builder: (context, stageConstraints) {
+              final customWallpaper = context.palette.customWallpaper;
               final stageWidth = stageConstraints.maxWidth;
               final stageHeight = stageConstraints.maxHeight;
+              final shortLandscape = stageHeight < 290;
+              final coverReserve = shortLandscape ? 52.0 : 98.0;
               final coverSize = math
                   .min(
-                    400.0,
+                    380.0,
                     math.min(
-                      stageWidth * 0.36,
-                      math.max(108.0, stageHeight - 96),
+                      stageWidth * 0.34,
+                      math.max(136.0, stageHeight - coverReserve),
                     ),
                   )
-                  .clamp(108.0, 400.0);
-              final columnGap = stageWidth < 900 ? 28.0 : 44.0;
-              final targetRightWidth = math.min(
-                600.0,
-                math.max(380.0, coverSize * 1.85),
-              );
+                  .clamp(136.0, 380.0);
+              final columnGap = stageWidth < 900 ? 38.0 : 52.0;
+              final horizontalPad = (stageWidth * 0.06).clamp(40.0, 96.0);
               final groupWidth = math.min(
-                math.max(320.0, stageWidth - 32.0),
-                coverSize + columnGap + targetRightWidth,
+                math.max(320.0, stageWidth - horizontalPad * 2),
+                1040.0,
               );
-              // Shared top inset keeps the album art top edge and tab rail top edge strictly flush.
+              // Shared top inset keeps album art top edge and tab rail top edge strictly flush.
               final topInset = stageHeight > 420
-                  ? ((stageHeight - (coverSize + 76)) * 0.36).clamp(14.0, 68.0)
-                  : 8.0;
+                  ? ((stageHeight - (coverSize + 76)) * 0.32).clamp(12.0, 56.0)
+                  : 4.0;
+              final bottomInset = shortLandscape ? 4.0 : 8.0;
               final compactText = coverSize < 220;
+              const glassShadows = [
+                Shadow(color: Color(0x99000000), blurRadius: 8),
+              ];
 
-              return Center(
+              return Align(
+                alignment: Alignment.topCenter,
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(16, topInset, 16, 12),
+                  padding: EdgeInsets.fromLTRB(
+                    horizontalPad,
+                    topInset,
+                    horizontalPad,
+                    bottomInset,
+                  ),
                   child: SizedBox(
                     width: groupWidth,
+                    height: math.max(
+                      0.0,
+                      stageHeight - topInset - bottomInset,
+                    ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -1784,37 +1986,84 @@ class _NowPlayingState extends State<_NowPlaying> {
                                             url: artworkUrl,
                                             size: coverSize,
                                             upgradeHighRes: true,
+                                            borderRadius: 0,
+                                            showBorder: false,
                                           ),
                                         ),
                                       ),
                                       Positioned(
-                                        right: 10,
-                                        bottom: 10,
-                                        child: Material(
-                                          color: const Color(0xa6090b0f),
-                                          shape: const CircleBorder(
-                                            side: BorderSide(
-                                              color: Color(0x28ffffff),
-                                            ),
-                                          ),
-                                          clipBehavior: Clip.antiAlias,
-                                          child: InkWell(
-                                            onTap:
-                                                track == null ||
-                                                    controller.savingFavorite
-                                                ? null
-                                                : () => controller
-                                                      .toggleLiked(track),
-                                            child: SizedBox(
-                                              width: 36,
-                                              height: 36,
-                                              child: Icon(
-                                                liked
-                                                    ? Icons.favorite_rounded
-                                                    : Icons
-                                                          .favorite_border_rounded,
-                                                size: 18,
-                                                color: Colors.white,
+                                        right: 4,
+                                        bottom: 4,
+                                        child: Semantics(
+                                          button: true,
+                                          label: liked
+                                              ? 'Bỏ thích'
+                                              : 'Yêu thích',
+                                          child: Tooltip(
+                                            message: liked
+                                                ? 'Bỏ thích'
+                                                : 'Yêu thích',
+                                            child: Material(
+                                              type: MaterialType.transparency,
+                                              child: InkWell(
+                                                customBorder:
+                                                    const CircleBorder(),
+                                                onTap:
+                                                    track == null ||
+                                                        controller
+                                                            .savingFavorite
+                                                    ? null
+                                                    : () async {
+                                                        if (!await controller
+                                                                .toggleLiked(
+                                                                  track,
+                                                                ) &&
+                                                            context.mounted) {
+                                                          ScaffoldMessenger.of(
+                                                            context,
+                                                          ).showSnackBar(
+                                                            const SnackBar(
+                                                              content: Text(
+                                                                'Chưa cập nhật được bài yêu thích. Hãy thử lại.',
+                                                              ),
+                                                            ),
+                                                          );
+                                                        }
+                                                      },
+                                                child: SizedBox(
+                                                  width: 48,
+                                                  height: 48,
+                                                  child: Center(
+                                                    child: Container(
+                                                      width: 36,
+                                                      height: 36,
+                                                      decoration: BoxDecoration(
+                                                        shape: BoxShape.circle,
+                                                        color: const Color(
+                                                          0xa6090b0f,
+                                                        ),
+                                                        border: Border.all(
+                                                          color: const Color(
+                                                            0x28ffffff,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      child: Icon(
+                                                        liked
+                                                            ? Icons
+                                                                  .favorite_rounded
+                                                            : Icons
+                                                                  .favorite_border_rounded,
+                                                        size: 18,
+                                                        color: liked
+                                                            ? const Color(
+                                                                0xffff4d6d,
+                                                              )
+                                                            : Colors.white,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -1822,20 +2071,29 @@ class _NowPlayingState extends State<_NowPlaying> {
                                       ),
                                     ],
                                   ),
-                                  SizedBox(height: compactText ? 10 : 16),
+                                  SizedBox(
+                                    height: shortLandscape
+                                        ? 6
+                                        : (compactText ? 10 : 16),
+                                  ),
                                   Text(
                                     title,
-                                    maxLines: 2,
+                                    maxLines: shortLandscape ? 1 : 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: compactText ? 16.5 : 21,
-                                      height: 1.2,
+                                      fontSize: shortLandscape
+                                          ? 14.5
+                                          : (compactText ? 16 : 21),
+                                      height: 1.16,
                                       fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.5,
+                                      letterSpacing: -0.4,
                                       color: Colors.white,
+                                      shadows: customWallpaper
+                                          ? glassShadows
+                                          : null,
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
+                                  SizedBox(height: compactText ? 2 : 4),
                                   Text(
                                     artist.isEmpty
                                         ? (player.offline
@@ -1845,8 +2103,15 @@ class _NowPlayingState extends State<_NowPlaying> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: compactText ? 12.5 : 13.5,
-                                      color: const Color(0xffb4b4bc),
+                                      fontSize: shortLandscape
+                                          ? 11.5
+                                          : (compactText ? 12.5 : 13.5),
+                                      color: customWallpaper
+                                          ? const Color(0xe0ffffff)
+                                          : const Color(0xffb4b4bc),
+                                      shadows: customWallpaper
+                                          ? glassShadows
+                                          : null,
                                     ),
                                   ),
                                   if ((player.error ?? controller.error)
@@ -1855,8 +2120,10 @@ class _NowPlayingState extends State<_NowPlaying> {
                                       padding: const EdgeInsets.only(top: 6),
                                       child: Text(
                                         error,
-                                        style: const TextStyle(
-                                          color: Colors.redAccent,
+                                        style: TextStyle(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.error,
                                           fontSize: 12,
                                         ),
                                       ),
@@ -1873,11 +2140,23 @@ class _NowPlayingState extends State<_NowPlaying> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: _buildLandscapeTabBar(disableAnimations),
+                              _buildLandscapeTabBar(
+                                disableAnimations,
+                                customWallpaper: customWallpaper,
+                                onSearchLyrics:
+                                    _panel == 2 && _loadedLyricsTrackId != null
+                                    ? () => _openLyricsSearchSheet(
+                                        context,
+                                        _loadedLyricsTrackId!,
+                                        title,
+                                        artist,
+                                        player.durationMs > 0
+                                            ? player.durationMs
+                                            : (track?.durationMs ?? 0),
+                                      )
+                                    : null,
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 10),
                               Expanded(
                                 child: LayoutBuilder(
                                   builder: (context, rightConstraints) =>
@@ -1933,7 +2212,9 @@ class _NowPlayingState extends State<_NowPlaying> {
 
         // Full-width docked web player bar at the bottom of Landscape Now Playing
         Material(
-          color: const Color(0xeb0b0c10),
+          color: context.palette.customWallpaper
+              ? const Color(0x660b0c10)
+              : const Color(0xeb0b0c10),
           child: _WebPlayerBar(
             controller: controller,
             inNowPlaying: true,
@@ -1969,7 +2250,9 @@ class _NowPlayingState extends State<_NowPlaying> {
       children: [
         // Track actions card (replaces modal bottom sheet cleanly inside the ⋯ tab)
         Material(
-          color: const Color(0x99121318),
+          color: context.palette.customWallpaper
+              ? const Color(0x52121318)
+              : const Color(0x99121318),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: const BorderSide(color: Color(0x20ffffff)),
@@ -2099,11 +2382,10 @@ class _NowPlayingState extends State<_NowPlaying> {
                       border: Border.all(color: const Color(0x22ffffff)),
                     ),
                     child: Text(
-                      player.offline ? 'OFFLINE READY' : 'HIGH QUALITY',
+                      player.offline ? 'Đã tải' : 'Trực tuyến',
                       style: const TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.0,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                         color: Color(0xffd4d4d8),
                       ),
                     ),
@@ -2197,6 +2479,8 @@ class _NowPlayingState extends State<_NowPlaying> {
                 url: artworkUrl,
                 size: coverSize,
                 upgradeHighRes: true,
+                borderRadius: 0,
+                showBorder: false,
               ),
             ),
           ),
@@ -2277,30 +2561,30 @@ class _NowPlayingState extends State<_NowPlaying> {
                 color: Color(0xffd4d4d8),
               ),
             ),
-            Tooltip(
-              message: player.isPlaying ? 'Tạm dừng' : 'Phát tiếp',
-              child: GestureDetector(
-                onTap: controller.togglePlay,
-                child: Container(
-                  width: 66,
-                  height: 66,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Color(0x45000000),
-                        blurRadius: 24,
-                        offset: Offset(0, 8),
+            Semantics(
+              button: true,
+              label: player.isPlaying ? 'Tạm dừng' : 'Phát tiếp',
+              child: Tooltip(
+                message: player.isPlaying ? 'Tạm dừng' : 'Phát tiếp',
+                child: Material(
+                  color: Colors.white,
+                  shape: const CircleBorder(),
+                  elevation: 6,
+                  shadowColor: const Color(0x66000000),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: controller.togglePlay,
+                    child: SizedBox(
+                      width: 66,
+                      height: 66,
+                      child: Icon(
+                        player.isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 36,
+                        color: const Color(0xff09090b),
                       ),
-                    ],
-                  ),
-                  child: Icon(
-                    player.isPlaying
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                    size: 36,
-                    color: const Color(0xff09090b),
+                    ),
                   ),
                 ),
               ),
@@ -2342,7 +2626,7 @@ class _NowPlayingState extends State<_NowPlaying> {
         ),
         const SizedBox(height: 16),
 
-        // Secondary controls
+        // Distilled utility row (no redundant tab shortcuts; volume lives in ⋯ sheet)
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -2374,22 +2658,42 @@ class _NowPlayingState extends State<_NowPlaying> {
                     : const Color(0x88ffffff),
               ),
             ),
-            IconButton(
-              tooltip: 'Lời bài hát',
-              onPressed: () => _selectPanel(2),
-              icon: const Icon(
-                Icons.lyrics_outlined,
-                size: 21,
-                color: Color(0x88ffffff),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Danh sách chờ',
-              onPressed: () => _selectPanel(1),
-              icon: const Icon(
-                Icons.queue_music_rounded,
-                size: 22,
-                color: Color(0x88ffffff),
+            PopupMenuButton<double>(
+              tooltip: 'Tốc độ phát',
+              initialValue: preferences.speed,
+              onSelected: (speed) =>
+                  controller.updatePreferences({'speed': speed}),
+              itemBuilder: (_) => [
+                for (final speed in AppPreferences.speeds)
+                  PopupMenuItem(
+                    value: speed,
+                    child: Text(playbackSpeedLabel(speed)),
+                  ),
+              ],
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      color: const Color(0x18ffffff),
+                      border: Border.all(color: const Color(0x26ffffff)),
+                    ),
+                    child: Text(
+                      playbackSpeedLabel(preferences.speed),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
             IconButton(
@@ -2404,21 +2708,6 @@ class _NowPlayingState extends State<_NowPlaying> {
                     ? Colors.white
                     : const Color(0x88ffffff),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        _buildVolumeAndSpeedRow(context, controller, preferences, volume),
-        const SizedBox(height: 8),
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.headphones_rounded, size: 14, color: Color(0xff71717a)),
-            SizedBox(width: 6),
-            Text(
-              'Đang phát trên thiết bị này',
-              style: TextStyle(fontSize: 11, color: Color(0xff71717a)),
             ),
           ],
         ),
@@ -2624,8 +2913,22 @@ class _NowPlayingState extends State<_NowPlaying> {
                         size: 18,
                         color: Color(0xffa1a1aa),
                       ),
-                      onPressed: () =>
-                          controller.removeQueueItem(actualQueueIndex),
+                      onPressed: () {
+                        controller.removeQueueItem(actualQueueIndex);
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Đã xóa “${item.title}” khỏi hàng đợi.',
+                              ),
+                              action: SnackBarAction(
+                                label: 'Hoàn tác',
+                                onPressed: () => controller.enqueueSong(item),
+                              ),
+                            ),
+                          );
+                      },
                     ),
                     onTap: () => controller.skipToQueueIndex(actualQueueIndex),
                   ),
@@ -2668,62 +2971,15 @@ class _NowPlayingState extends State<_NowPlaying> {
             child: child,
           );
 
+    final customWallpaper = context.palette.customWallpaper;
+    const lyricsShadows = [
+      Shadow(color: Color(0xa6000000), blurRadius: 10),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (webLandscape)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Lời bài hát',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xffa1a1aa),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (_loadedLyricsTrackId != null)
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      backgroundColor: Colors.transparent,
-                      side: const BorderSide(color: Color(0x33ffffff)),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                    onPressed: () => _openLyricsSearchSheet(
-                      context,
-                      _loadedLyricsTrackId!,
-                      title,
-                      artist,
-                      player.durationMs > 0
-                          ? player.durationMs
-                          : (track?.durationMs ?? 0),
-                    ),
-                    icon: const Icon(Icons.search_rounded, size: 15),
-                    label: const Text(
-                      'Tìm theo tên khác',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-              ],
-            ),
-          )
-        else
+        if (!webLandscape)
           Container(
             padding: const EdgeInsets.only(bottom: 14),
             margin: const EdgeInsets.only(bottom: 14),
@@ -2784,6 +3040,7 @@ class _NowPlayingState extends State<_NowPlaying> {
                     ),
                   ),
                 IconButton(
+                  tooltip: player.isPlaying ? 'Tạm dừng' : 'Phát nhạc',
                   onPressed: controller.togglePlay,
                   icon: Icon(
                     player.isPlaying
@@ -2940,6 +3197,10 @@ class _NowPlayingState extends State<_NowPlaying> {
                       final isCurrent = index == activeIdx;
                       final compactWebLyrics =
                           webLandscape && constraints.maxHeight < 260;
+                      final lineKey = _lyricLineKeys.putIfAbsent(
+                        index,
+                        GlobalKey.new,
+                      );
                       final lyricText = AnimatedDefaultTextStyle(
                         duration: disableAnimations
                             ? Duration.zero
@@ -2950,42 +3211,40 @@ class _NowPlayingState extends State<_NowPlaying> {
                               ? (isCurrent ? 20 : 16)
                               : webLandscape
                               ? (isCurrent ? 25 : 19.5)
-                              : (isCurrent ? 22 : 18),
+                              : (isCurrent ? 22 : 17.5),
                           fontWeight: isCurrent
                               ? FontWeight.w800
-                              : FontWeight.w600,
+                              : FontWeight.w500,
                           color: isCurrent
                               ? Colors.white
-                              : const Color(0x66ffffff),
+                              : (customWallpaper
+                                    ? const Color(0xb3ffffff)
+                                    : const Color(0x73ffffff)),
                           height: compactWebLyrics ? 1.32 : 1.45,
+                          shadows: customWallpaper ? lyricsShadows : null,
                         ),
                         child: Text(line.text.isEmpty ? '♪' : line.text),
                       );
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () {
-                          _userScrollResumeTimer?.cancel();
-                          if (_userScrollingLyrics) {
-                            setState(() => _userScrollingLyrics = false);
-                          }
-                          _lastActiveLyric = index;
-                          controller.seek(line.timeMs);
-                          _scrollToLyricIndex(index);
-                        },
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            vertical: compactWebLyrics ? 6 : 10,
-                            horizontal: 6,
+                      return KeyedSubtree(
+                        key: lineKey,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () {
+                            _userScrollResumeTimer?.cancel();
+                            if (_userScrollingLyrics) {
+                              setState(() => _userScrollingLyrics = false);
+                            }
+                            _lastActiveLyric = index;
+                            controller.seek(line.timeMs);
+                            _scrollToLyricIndex(index);
+                          },
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: compactWebLyrics ? 6 : 10,
+                              horizontal: 6,
+                            ),
+                            child: lyricText,
                           ),
-                          child: !isCurrent && !disableAnimations
-                              ? ImageFiltered(
-                                  imageFilter: ImageFilter.blur(
-                                    sigmaX: 1.1,
-                                    sigmaY: 1.1,
-                                  ),
-                                  child: lyricText,
-                                )
-                              : lyricText,
                         ),
                       );
                     },
@@ -3128,7 +3387,52 @@ class _NowPlayingState extends State<_NowPlaying> {
               title: const Text('Hẹn giờ tắt nhạc'),
               onTap: () => Navigator.pop(sheetContext, _PlayerAction.timer),
             ),
-            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: StatefulBuilder(
+                builder: (sliderContext, setSheetState) {
+                  final currentVol =
+                      (_volume ??
+                              widget.controller.snapshot.preferences.volume
+                                  .toDouble())
+                          .clamp(0.0, 100.0);
+                  return Row(
+                    children: [
+                      const Icon(
+                        Icons.volume_down_rounded,
+                        size: 20,
+                        color: Color(0xffa1a1aa),
+                      ),
+                      Expanded(
+                        child: Slider(
+                          value: currentVol,
+                          max: 100,
+                          activeColor: Colors.white,
+                          inactiveColor: const Color(0x28ffffff),
+                          semanticFormatterCallback: (value) =>
+                              'Âm lượng ${value.round()} phần trăm',
+                          onChanged: (value) =>
+                              setSheetState(() => _volume = value),
+                          onChangeEnd: (value) async {
+                            await widget.controller.updatePreferences({
+                              'volume': value.round(),
+                            });
+                            if (mounted) {
+                              setState(() => _volume = null);
+                            }
+                          },
+                        ),
+                      ),
+                      const Icon(
+                        Icons.volume_up_rounded,
+                        size: 20,
+                        color: Color(0xffa1a1aa),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
           ],
         ),
       ),

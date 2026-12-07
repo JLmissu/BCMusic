@@ -30,5 +30,7 @@ Widget? localArtwork(
   double? size,
   int? cacheWidth,
   bool gaplessPlayback = false,
+  FilterQuality filterQuality = FilterQuality.low,
+  bool isAntiAlias = false,
   required ImageErrorWidgetBuilder errorBuilder,
 }) => null;
