@@ -13,9 +13,32 @@ import { useMusicStore, useSettingsStore } from '@/lib/store';
 import { safeEmbedUrl } from '@/lib/url-policy';
 
 // Module-level so react-youtube does not see a new options object on every render.
-const YOUTUBE_OPTS = { playerVars: { autoplay: 1, controls: 0, rel: 0 } };
+const YOUTUBE_OPTS = {
+  width: '200',
+  height: '200',
+  playerVars: { autoplay: 1, controls: 0, rel: 0 },
+};
+// Off-screen non-zero box prevents Chromium from freezing display:none media iframes in background tabs.
+const OFFSCREEN_MEDIA_STYLE = {
+  position: 'fixed',
+  left: -9999,
+  top: 0,
+  width: 200,
+  height: 200,
+  opacity: 0.001,
+  pointerEvents: 'none',
+  overflow: 'hidden',
+};
 // Sleep timer choices in minutes. 0 means off.
 const SLEEP_OPTIONS = [0, 15, 30, 60];
+
+function extractSoundCloudTrackUrl(embedUrl, fallbackUrl) {
+  try {
+    const target = new URL(embedUrl).searchParams.get('url');
+    if (target) return target;
+  } catch {}
+  return fallbackUrl || embedUrl;
+}
 
 export default function Player() {
   const { data: session } = useSession();
@@ -23,12 +46,20 @@ export default function Player() {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const ytPlayerRef = useRef(null);
+  const ytLoadedVideoIdRef = useRef(null);
   const scWidgetRef = useRef(null);
   const scIframeRef = useRef(null);
+  const scLoadedSongIdRef = useRef(null);
+  const scReadyRef = useRef(false);
+  const currentSongRef = useRef(null);
+  const volumeRef = useRef(80);
+  const playbackRateRef = useRef(1);
   const lastSongIdRef = useRef(null);
   const scApiLoadedRef = useRef(false);
   const handleTrackEndRef = useRef(null);
+  const trackStartedRef = useRef(false);
   const playNextRef = useRef(null);
+  const playPrevRef = useRef(null);
   const togglePlayRef = useRef(null);
   const historySavedForRef = useRef(null);
   const consecutiveErrorsRef = useRef(0);
@@ -101,6 +132,51 @@ export default function Player() {
 
 
   const isSoundCloud = currentSong?.source === 'soundcloud';
+  const safeScEmbedUrl = isSoundCloud ? safeEmbedUrl(currentSong?.embedUrl) : null;
+
+  // Pin initial iframe sources in state so react-youtube / SoundCloud keep one live iframe across track changes.
+  const [ytInitialVideoId, setYtInitialVideoId] = useState(
+    () => (currentSong && currentSong.source !== 'soundcloud' ? currentSong.id : null)
+  );
+  const [scInitialEmbedUrl, setScInitialEmbedUrl] = useState(
+    () => (currentSong?.source === 'soundcloud' ? safeEmbedUrl(currentSong.embedUrl) : null)
+  );
+
+  if ((!currentSong || isSoundCloud) && ytInitialVideoId !== null) {
+    setYtInitialVideoId(null);
+  } else if (currentSong && !isSoundCloud && ytInitialVideoId === null) {
+    setYtInitialVideoId(currentSong.id);
+  }
+
+  if ((!currentSong || !isSoundCloud || !safeScEmbedUrl) && scInitialEmbedUrl !== null) {
+    setScInitialEmbedUrl(null);
+  } else if (currentSong && isSoundCloud && safeScEmbedUrl && scInitialEmbedUrl === null) {
+    setScInitialEmbedUrl(safeScEmbedUrl);
+  }
+
+  // Keep refs in sync after commit so long-lived iframe callbacks never read stale closures.
+  useEffect(() => {
+    currentSongRef.current = currentSong;
+    volumeRef.current = volume;
+    playbackRateRef.current = playbackRate;
+  }, [currentSong, volume, playbackRate]);
+
+  // Clear YouTube refs only when the YouTube iframe unmounts (closing player or switching to SoundCloud).
+  useEffect(() => {
+    if (!currentSong || isSoundCloud) {
+      ytLoadedVideoIdRef.current = null;
+      ytPlayerRef.current = null;
+    }
+  }, [isSoundCloud, currentSong]);
+
+  // Clear SoundCloud refs only when the SoundCloud iframe unmounts.
+  useEffect(() => {
+    if (!currentSong || !isSoundCloud || !safeScEmbedUrl) {
+      scLoadedSongIdRef.current = null;
+      scReadyRef.current = false;
+      scWidgetRef.current = null;
+    }
+  }, [isSoundCloud, safeScEmbedUrl, currentSong]);
 
   // Record history once a track actually starts (player reports playback), so tracks that never play are not logged.
   const recordPlayback = (song) => {
@@ -282,40 +358,106 @@ export default function Player() {
     document.head.appendChild(script);
   }, []);
 
-  // ─── SoundCloud: Initialize widget when song changes ───
+  // ─── YouTube: Reuse the mounted iframe on track changes ─
   useEffect(() => {
-    if (!isSoundCloud || !currentSong?.embedUrl) return;
-    if (!scIframeRef.current) return;
+    if (!currentSong || isSoundCloud) return;
+    if (!ytPlayerRef.current || typeof ytPlayerRef.current.loadVideoById !== 'function') return;
+    if (ytLoadedVideoIdRef.current === currentSong.id) return;
+
+    ytLoadedVideoIdRef.current = currentSong.id;
+    trackStartedRef.current = false;
+    lastSongIdRef.current = currentSong.id;
+    setCurrentTime(0);
+    setDuration(0);
+    window.dispatchEvent(new CustomEvent('bcmusic:playerror', { detail: { songId: currentSong.id, code: null } }));
+    try {
+      ytPlayerRef.current.loadVideoById(currentSong.id);
+      ytPlayerRef.current.setPlaybackRate?.(playbackRateRef.current);
+    } catch {
+      // Fallback if iframe is mid-transition
+    }
+  }, [currentSong?.id, isSoundCloud]);
+
+  // ─── SoundCloud: Initialize widget once and load new tracks in-place ─
+  useEffect(() => {
+    if (!isSoundCloud || !safeScEmbedUrl || !scIframeRef.current) return;
+
+    const loadCurrentTrack = (widget) => {
+      const song = currentSongRef.current;
+      if (!song || song.source !== 'soundcloud') return;
+      const trackUrl = extractSoundCloudTrackUrl(song.embedUrl, song.sourceUrl);
+      scLoadedSongIdRef.current = song.id;
+      trackStartedRef.current = false;
+      lastSongIdRef.current = song.id;
+      setCurrentTime(0);
+      setDuration(0);
+      if (typeof widget.load === 'function') {
+        widget.load(trackUrl, {
+          auto_play: true,
+          hide_related: true,
+          show_comments: false,
+          show_user: true,
+          show_reposts: false,
+          visual: false,
+          callback: () => {
+            widget.setVolume?.(volumeRef.current);
+            widget.getDuration?.((dur) => {
+              if (dur) setDuration(dur / 1000);
+            });
+            widget.play?.();
+          },
+        });
+      } else {
+        widget.play?.();
+      }
+    };
+
+    // If the widget is already mounted and ready, load the new track on the existing iframe.
+    if (scWidgetRef.current && scReadyRef.current) {
+      if (scLoadedSongIdRef.current !== currentSong.id) {
+        loadCurrentTrack(scWidgetRef.current);
+      }
+      return;
+    }
+
+    if (scWidgetRef.current) return;
 
     const initWidget = () => {
-      if (!window.SC?.Widget || !scIframeRef.current) return;
+      if (!window.SC?.Widget || !scIframeRef.current || scWidgetRef.current) return;
 
       const widget = window.SC.Widget(scIframeRef.current);
       scWidgetRef.current = widget;
+      const initialId = currentSongRef.current?.id;
 
       widget.bind(window.SC.Widget.Events.READY, () => {
-        // Set volume (SC widget volume: 0–100)
-        widget.setVolume(volume);
+        scReadyRef.current = true;
+        const active = currentSongRef.current;
+        if (!active || active.source !== 'soundcloud') return;
 
-        // Auto-play
-        widget.play();
+        widget.setVolume(volumeRef.current);
 
-        // Get duration
-        widget.getDuration((dur) => {
-          if (dur) setDuration(dur / 1000); // ms → seconds
-        });
+        if (active.id !== initialId) {
+          loadCurrentTrack(widget);
+          return;
+        }
 
-        // Reset time tracking
-        if (lastSongIdRef.current !== currentSong.id) {
-          lastSongIdRef.current = currentSong.id;
+        scLoadedSongIdRef.current = active.id;
+        if (lastSongIdRef.current !== active.id) {
+          lastSongIdRef.current = active.id;
           setCurrentTime(0);
           setDuration(0);
         }
+
+        widget.play();
+        widget.getDuration((dur) => {
+          if (dur) setDuration(dur / 1000); // ms → seconds
+        });
       });
 
       widget.bind(window.SC.Widget.Events.PLAY, () => {
+        trackStartedRef.current = true;
         setIsPlaying(true);
-        recordPlayback(currentSong);
+        recordPlayback(currentSongRef.current);
       });
 
       widget.bind(window.SC.Widget.Events.PAUSE, () => {
@@ -351,8 +493,7 @@ export default function Player() {
 
       return () => clearInterval(checkInterval);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSong?.id, currentSong?.embedUrl, isSoundCloud]);
+  }, [currentSong?.id, safeScEmbedUrl, isSoundCloud]);
 
   // ─── Crossfade: Fade-in when new track starts ──────────
   useEffect(() => {
@@ -485,6 +626,45 @@ export default function Player() {
     playNextRef.current = playNext;
   }, [playNext]);
 
+  // Keep Media Session & background-tab visibility recovery wired to the active player.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
+    const ms = navigator.mediaSession;
+    if (currentSong && typeof window !== 'undefined' && typeof window.MediaMetadata === 'function') {
+      try {
+        ms.metadata = new window.MediaMetadata({
+          title: decodeSongTitle(currentSong.title) || '',
+          artist: decodeSongTitle(currentSong.artist) || '',
+          artwork: currentSong.thumbnail ? [{ src: currentSong.thumbnail }] : [],
+        });
+      } catch {}
+    }
+    try {
+      ms.playbackState = currentSong ? (isPlaying ? 'playing' : 'paused') : 'none';
+      ms.setActionHandler('play', () => togglePlayRef.current?.());
+      ms.setActionHandler('pause', () => togglePlayRef.current?.());
+      ms.setActionHandler('nexttrack', () => playNextRef.current?.());
+      ms.setActionHandler('previoustrack', () => playPrevRef.current?.());
+    } catch {}
+  }, [currentSong, isPlaying]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    const onVisibility = () => {
+      if (document.hidden || !currentSongRef.current) return;
+      if (currentSongRef.current.source !== 'soundcloud' && ytPlayerRef.current?.getPlayerState) {
+        try {
+          const state = ytPlayerRef.current.getPlayerState();
+          // Recover if ENDED (0) or CUED (5) got deferred while the tab was hidden.
+          if (state === 0) handleTrackEndRef.current?.();
+          else if (state === 5) ytPlayerRef.current.playVideo?.();
+        } catch {}
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
   // Sleep timer: stop playback when the chosen time has passed.
   const cycleSleepTimer = () => {
     const next = SLEEP_OPTIONS[(SLEEP_OPTIONS.indexOf(sleepMinutes) + 1) % SLEEP_OPTIONS.length];
@@ -519,6 +699,7 @@ export default function Player() {
 
   // Both control surfaces use this player as the single media controller.
   useEffect(() => {
+    playPrevRef.current = playPrev;
     window.addEventListener('bcmusic:next', playNext);
     window.addEventListener('bcmusic:previous', playPrev);
     return () => {
@@ -529,6 +710,8 @@ export default function Player() {
 
   // Handle end-of-track (called by both YouTube and SoundCloud)
   const handleTrackEnd = useCallback(() => {
+    if (!trackStartedRef.current) return;
+    trackStartedRef.current = false;
     if (repeatMode === 'one') {
       cancelCrossfade();
       replayTrack();
@@ -547,10 +730,17 @@ export default function Player() {
   // ─── YouTube: Player ready ─────────────────────────────
   const onPlayerReady = (event) => {
     ytPlayerRef.current = event.target;
-    window.dispatchEvent(new CustomEvent('bcmusic:playerror', { detail: { songId: currentSong?.id, code: null } }));
-    event.target.setVolume(volume);
-    event.target.setPlaybackRate?.(playbackRate);
-    if (currentSong) event.target.playVideo();
+    const active = currentSongRef.current;
+    window.dispatchEvent(new CustomEvent('bcmusic:playerror', { detail: { songId: active?.id, code: null } }));
+    event.target.setVolume(volumeRef.current);
+    event.target.setPlaybackRate?.(playbackRateRef.current);
+    if (!active || active.source === 'soundcloud') return;
+    ytLoadedVideoIdRef.current = active.id;
+    if (active.id !== ytInitialVideoId && typeof event.target.loadVideoById === 'function') {
+      event.target.loadVideoById(active.id);
+    } else {
+      event.target.playVideo();
+    }
   };
 
   // ─── Toggle play/pause (dual source) ──────────────────
@@ -618,16 +808,17 @@ export default function Player() {
     <div className="player-shell">
       {/* ─── Hidden Players ──────────────────────────────── */}
 
-      {/* YouTube Player (only rendered for YouTube tracks) */}
+      {/* YouTube Player (kept mounted across YouTube tracks so background-tab transitions never recreate the iframe) */}
       {!isSoundCloud && (
-        <div className="hidden">
+        <div aria-hidden="true" style={OFFSCREEN_MEDIA_STYLE}>
           <YouTube
-            videoId={currentSong.id}
+            videoId={ytInitialVideoId || currentSong.id}
             opts={YOUTUBE_OPTS}
             onReady={onPlayerReady}
             onError={(event) => {
+              const active = currentSongRef.current;
               setIsPlaying(false);
-              window.dispatchEvent(new CustomEvent('bcmusic:playerror', { detail: { songId: currentSong.id, code: event.data } }));
+              window.dispatchEvent(new CustomEvent('bcmusic:playerror', { detail: { songId: active?.id, code: event.data } }));
               // Skip an unplayable video so the queue keeps going. Stop after one failure per track in the list,
               // and never skip while repeating one track.
               consecutiveErrorsRef.current += 1;
@@ -636,15 +827,17 @@ export default function Player() {
               }
             }}
             onStateChange={(event) => {
+              const active = currentSongRef.current;
               if (event.data === 1) {
-                if (lastSongIdRef.current !== currentSong.id) {
-                  lastSongIdRef.current = currentSong.id;
+                trackStartedRef.current = true;
+                if (active && lastSongIdRef.current !== active.id) {
+                  lastSongIdRef.current = active.id;
                   setCurrentTime(0);
                   setDuration(0);
                 }
                 consecutiveErrorsRef.current = 0;
                 setIsPlaying(true);
-                recordPlayback(currentSong);
+                recordPlayback(active);
               }
               if (event.data === 2) setIsPlaying(false);
               if (event.data === 0) handleTrackEndRef.current?.();
@@ -653,18 +846,17 @@ export default function Player() {
         </div>
       )}
 
-      {/* SoundCloud Widget (only rendered for SoundCloud tracks) */}
-      {isSoundCloud && safeEmbedUrl(currentSong.embedUrl) && (
-        <div className="hidden">
+      {/* SoundCloud Widget (single mounted iframe reused via widget.load across tracks) */}
+      {isSoundCloud && safeScEmbedUrl && (
+        <div aria-hidden="true" style={OFFSCREEN_MEDIA_STYLE}>
           <iframe
             ref={scIframeRef}
-            key={currentSong.id}
             id="sc-widget"
             title="SoundCloud Player"
-            width="100%"
-            height="166"
+            width="200"
+            height="200"
             allow="autoplay"
-            src={safeEmbedUrl(currentSong.embedUrl)}
+            src={scInitialEmbedUrl || safeScEmbedUrl}
           />
         </div>
       )}

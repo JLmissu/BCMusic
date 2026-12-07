@@ -65,12 +65,13 @@ async function playerFixture(source = 'youtube', repeatMode = 'off') {
     : listA[0];
   state.setState({ currentSong: song, playlist: [song], repeatMode });
   const harness = createHookHarness();
-  const calls = { pause: 0, play: 0, seeks: [] };
+  const calls = { pause: 0, play: 0, seeks: [], ytLoads: [], scLoads: [] };
   const events = {};
   const widget = {
     bind: (event, handler) => { events[event] = handler; },
     unbind: event => { delete events[event]; },
     setVolume() {}, getDuration(callback) { callback(180000); },
+    load(url, opts) { calls.scLoads.push({ url, opts }); opts?.callback?.(); },
     play() { calls.play++; }, pause() { calls.pause++; }, seekTo(time) { calls.seeks.push(time); },
   };
   const Widget = () => widget;
@@ -96,6 +97,7 @@ async function playerFixture(source = 'youtube', repeatMode = 'off') {
   if (yt) {
     yt.props.onReady({ target: {
       setVolume() {}, setPlaybackRate() {},
+      loadVideoById(id) { calls.ytLoads.push(id); },
       pauseVideo() { calls.pause++; }, playVideo() { calls.play++; }, seekTo(time) { calls.seeks.push(time); },
     } });
     yt.props.onStateChange({ data: 1 });
@@ -220,6 +222,53 @@ test('changing tracks never broadcasts the previous track time as the new track 
     player.state.setState({ currentSong: listB[0], playlist: listB });
     player.render();
     assert.ok(updates.filter(update => update.songId === 'B1').every(update => update.currentTime === 0));
+  } finally { player.harness.unmount(); }
+});
+
+test('YouTube track transitions reuse the mounted iframe via loadVideoById without display:none', async () => {
+  const player = await playerFixture('youtube', 'off');
+  try {
+    player.state.setState({ currentSong: listA[0], playlist: listA });
+    let tree = player.render();
+    const hiddenWrapper = find(tree, node => node.props?.className === 'hidden');
+    assert.equal(hiddenWrapper, undefined, 'player iframe wrapper must not use display:none (className="hidden")');
+
+    const ytBefore = find(tree, node => node.props?.videoId);
+    assert.equal(ytBefore.props.videoId, 'A1');
+
+    // End track A1 -> advances to A2 while keeping YouTube videoId prop pinned so react-youtube never destroys the iframe
+    ytBefore.props.onStateChange({ data: 0 });
+    tree = player.render();
+    assert.equal(player.state.getState().currentSong.id, 'A2');
+    const ytAfter = find(tree, node => node.props?.videoId);
+    assert.equal(ytAfter.props.videoId, 'A1', 'videoId prop must stay pinned so react-youtube does not resetPlayer()');
+    assert.deepEqual(player.calls.ytLoads, ['A2']);
+
+    // Duplicate ENDED event for the same song before playback starts must not double-skip
+    ytAfter.props.onStateChange({ data: 0 });
+    assert.equal(player.state.getState().currentSong.id, 'A2');
+  } finally { player.harness.unmount(); }
+});
+
+test('SoundCloud track transitions reuse one iframe via widget.load without remounting', async () => {
+  const player = await playerFixture('soundcloud', 'off');
+  try {
+    const sc1 = { id: 'sc_12345', title: 'SC 1', source: 'soundcloud', embedUrl: 'https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fa%2F1' };
+    const sc2 = { id: 'sc_67890', title: 'SC 2', source: 'soundcloud', embedUrl: 'https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fa%2F2' };
+    player.state.setState({ currentSong: sc1, playlist: [sc1, sc2] });
+    let tree = player.render();
+    const iframeBefore = find(tree, node => node.type === 'iframe');
+    assert.equal(iframeBefore.key, null, 'SoundCloud iframe must not key on currentSong.id');
+    const initialSrc = iframeBefore.props.src;
+
+    player.events.finish();
+    tree = player.render();
+    assert.equal(player.state.getState().currentSong.id, 'sc_67890');
+    const iframeAfter = find(tree, node => node.type === 'iframe');
+    assert.equal(iframeAfter.props.src, initialSrc, 'iframe src must stay pinned so the browser does not reload the iframe');
+    assert.equal(player.calls.scLoads.length, 1);
+    assert.equal(player.calls.scLoads[0].url, 'https://soundcloud.com/a/2');
+    assert.equal(player.calls.scLoads[0].opts.auto_play, true);
   } finally { player.harness.unmount(); }
 });
 
