@@ -69,7 +69,15 @@ export default function SoundCloudLibrary() {
       } else if (res.status === 400 && data.message === 'invalid_url') {
         showFeedback('error', sc.invalidUrl);
       } else if (!res.ok) {
-        showFeedback('error', sc.importError);
+        showFeedback('error', data.message || sc.importError);
+      } else if (data.success && data.type === 'playlist') {
+        setImportUrl('');
+        showFeedback(
+          'ok',
+          language === 'vi'
+            ? `Đã nhập playlist "${data.data.name}" (${data.importedCount} bài) vào Danh sách phát.`
+            : `Imported playlist "${data.data.name}" (${data.importedCount} tracks) into Playlists.`
+        );
       } else if (data.success) {
         setTracks((prev) => [data.data, ...prev]);
         setImportUrl('');

@@ -32,7 +32,11 @@ function boundaryStubs(userId, model) {
   return {
     '@/lib/request-user': { getRequestUserId: async () => userId },
     '@/lib/mongodb': { default: async () => {} },
-    '@/lib/soundcloud': { resolveSoundCloudUrl: async () => scSong },
+    '@/lib/soundcloud': {
+      resolveSoundCloudUrl: async () => scSong,
+      isLikelySoundCloudPlaylistOrShortUrl: () => false,
+      resolveSoundCloudPlaylist: async () => ({ kind: 'track', canonicalUrl: scSong.sourceUrl }),
+    },
     '@/models/User': { default: model },
     '@/models/Favorite': { default: model },
     '@/models/Playlist': { default: model },

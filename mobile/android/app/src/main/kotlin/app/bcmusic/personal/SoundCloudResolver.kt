@@ -142,26 +142,34 @@ class SoundCloudResolver {
         val artwork = responseObj.getString("artwork_url") ?: responseObj.getObject("user")?.getString("avatar_url")
         val tracksArray = responseObj.getArray("tracks") ?: com.grack.nanojson.JsonArray()
 
-        val parsedTracks = mutableListOf<ResolvedPlaylistTrack>()
-        for (i in 0 until tracksArray.size) {
-            val item = tracksArray.getObject(i) ?: continue
-            val id = item.getLong("id")
-            if (id <= 0) continue
-            val title = item.getString("title", "Chưa có tên").take(500)
-            val permalink = item.getString("permalink_url")
-            val artist = item.getObject("user")?.getString("username", uploader) ?: uploader
-            val duration = item.getLong("duration", 0L)
-            val trackArtwork = item.getString("artwork_url") ?: artwork
-            val trackUrl = if (!permalink.isNullOrBlank()) permalink else "https://api-v2.soundcloud.com/tracks/$id"
-            parsedTracks.add(ResolvedPlaylistTrack(
-                id = "soundcloud_$id",
-                title = title,
-                artist = artist,
-                sourceUrl = trackUrl,
-                durationMs = duration,
-                artworkUrl = trackArtwork
-            ))
+        // SoundCloud API v2 only includes full metadata for the first ~5 tracks in /resolve;
+        // remaining items are stub `{ "id": ... }` objects and must be batch-hydrated via /tracks?ids=...
+        val stubIds = collectStubTrackIds(tracksArray)
+        val hydratedById = mutableMapOf<Long, com.grack.nanojson.JsonObject>()
+        if (stubIds.isNotEmpty()) {
+            val clientId = SoundcloudParsingHelper.clientId()
+            for (chunk in stubIds.chunked(50)) {
+                try {
+                    val req = "https://api-v2.soundcloud.com/tracks".toHttpUrl().newBuilder()
+                        .addQueryParameter("ids", chunk.joinToString(","))
+                        .addQueryParameter("client_id", clientId)
+                        .build()
+                    val res = downloader.get(req.toString())
+                    if (res.responseCode() in 200..299) {
+                        val arr = JsonParser.array().from(res.responseBody())
+                        for (idx in 0 until arr.size) {
+                            val obj = arr.getObject(idx) ?: continue
+                            val tid = obj.getLong("id")
+                            if (tid > 0) hydratedById[tid] = obj
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Best-effort hydration; unresolved stubs still fall back cleanly to api-v2 track URL.
+                }
+            }
         }
+
+        val parsedTracks = assemblePlaylistTracks(tracksArray, hydratedById, uploader, artwork)
         return ResolvedPlaylist(
             id = "soundcloud_playlist_$playlistId",
             name = playlistTitle.ifBlank { "SoundCloud Playlist" },
@@ -170,5 +178,55 @@ class SoundCloudResolver {
             sourceUrl = canonicalInput.url,
             tracks = parsedTracks
         )
+    }
+
+    companion object {
+        internal fun collectStubTrackIds(tracksArray: com.grack.nanojson.JsonArray): List<Long> {
+            val missing = mutableListOf<Long>()
+            for (i in 0 until tracksArray.size) {
+                val item = tracksArray.getObject(i) ?: continue
+                val id = item.getLong("id")
+                if (id <= 0) continue
+                val title = item.getString("title")
+                val permalink = item.getString("permalink_url")
+                if (title.isNullOrBlank() || permalink.isNullOrBlank()) {
+                    missing.add(id)
+                }
+            }
+            return missing
+        }
+
+        internal fun assemblePlaylistTracks(
+            tracksArray: com.grack.nanojson.JsonArray,
+            hydratedById: Map<Long, com.grack.nanojson.JsonObject>,
+            uploader: String,
+            playlistArtwork: String?
+        ): List<ResolvedPlaylistTrack> {
+            val parsedTracks = mutableListOf<ResolvedPlaylistTrack>()
+            for (i in 0 until tracksArray.size) {
+                val raw = tracksArray.getObject(i) ?: continue
+                val id = raw.getLong("id")
+                if (id <= 0) continue
+                val item = hydratedById[id] ?: raw
+                val title = item.getString("title", "Chưa có tên").take(500)
+                val permalink = item.getString("permalink_url")
+                val artist = item.getObject("user")?.getString("username", uploader) ?: uploader
+                val duration = item.getLong("duration", 0L)
+                val trackArtwork = (item.getString("artwork_url")
+                    ?: item.getObject("user")?.getString("avatar_url")
+                    ?: playlistArtwork)
+                    ?.replace("-large.", "-t500x500.")
+                val trackUrl = if (!permalink.isNullOrBlank()) permalink else "https://api-v2.soundcloud.com/tracks/$id"
+                parsedTracks.add(ResolvedPlaylistTrack(
+                    id = "soundcloud_$id",
+                    title = title,
+                    artist = artist,
+                    sourceUrl = trackUrl,
+                    durationMs = duration,
+                    artworkUrl = trackArtwork
+                ))
+            }
+            return parsedTracks
+        }
     }
 }

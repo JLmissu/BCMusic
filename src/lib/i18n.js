@@ -248,8 +248,8 @@ export const dictionaries = {
     },
     soundcloud: {
       title: 'SoundCloud',
-      subtitle: 'Dán link SoundCloud để thêm bài hát yêu thích vào thư viện.',
-      placeholder: 'Dán link SoundCloud tại đây... (vd: https://soundcloud.com/artist/track)',
+      subtitle: 'Dán link bài hát hoặc playlist SoundCloud để thêm vào thư viện / Danh sách phát.',
+      placeholder: 'Dán link SoundCloud... (vd: https://soundcloud.com/artist/track hoặc /sets/playlist)',
       importButton: 'Thêm',
       importSuccess: 'Đã thêm thành công:',
       importError: 'Không thể import bài hát. Kiểm tra lại link.',
@@ -515,8 +515,8 @@ export const dictionaries = {
     },
     soundcloud: {
       title: 'SoundCloud',
-      subtitle: 'Paste a SoundCloud link to add your favorite tracks to your library.',
-      placeholder: 'Paste SoundCloud link here... (e.g. https://soundcloud.com/artist/track)',
+      subtitle: 'Paste a SoundCloud track or playlist link to add tracks or import a playlist.',
+      placeholder: 'Paste SoundCloud link... (e.g. https://soundcloud.com/artist/track or /sets/playlist)',
       importButton: 'Add',
       importSuccess: 'Successfully added:',
       importError: 'Could not import track. Please check the link.',

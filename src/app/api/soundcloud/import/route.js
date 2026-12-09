@@ -1,8 +1,13 @@
 import { getRequestUserId } from '@/lib/request-user';
 import dbConnect from '@/lib/mongodb';
-import { resolveSoundCloudUrl } from '@/lib/soundcloud';
-import { readJsonBody } from '@/lib/input';
-import { safeSourceUrl } from '@/lib/url-policy';
+import {
+  isLikelySoundCloudPlaylistOrShortUrl,
+  resolveSoundCloudPlaylist,
+  resolveSoundCloudUrl,
+} from '@/lib/soundcloud';
+import { LIMITS, boundedText, optionalText, readJsonBody } from '@/lib/input';
+import { cleanTrackUrls, safeHttpsUrl, safeSourceUrl } from '@/lib/url-policy';
+import Playlist from '@/models/Playlist';
 import SoundCloudTrack from '@/models/SoundCloudTrack';
 import { NextResponse } from 'next/server';
 
@@ -37,7 +42,7 @@ export async function POST(request) {
 
     const scUrl = body.url.trim();
 
-    // Only https SoundCloud pages reach oEmbed; the URL is also used as the saved source link.
+    // Only https SoundCloud pages reach oEmbed/API v2; the URL is also used as the saved source link.
     if (!isSoundCloudPage(scUrl)) {
       return NextResponse.json(
         { success: false, message: 'invalid_url' },
@@ -45,8 +50,57 @@ export async function POST(request) {
       );
     }
 
-    // Resolve metadata via oEmbed
-    const trackData = await resolveSoundCloudUrl(scUrl);
+    let resolvedTrackUrl = scUrl;
+    if (isLikelySoundCloudPlaylistOrShortUrl(scUrl)) {
+      const v2 = await resolveSoundCloudPlaylist(scUrl);
+      if (v2.kind === 'playlist') {
+        if (!v2.tracks.length) {
+          return NextResponse.json(
+            { success: false, message: 'Playlist SoundCloud này không có bài hát công khai nào.' },
+            { status: 422 }
+          );
+        }
+        await dbConnect();
+        const playlistSongs = v2.tracks.slice(0, LIMITS.playlistSongs).map((song) => {
+          const urls = cleanTrackUrls(song);
+          return {
+            id: boundedText(song.id, LIMITS.id),
+            title: boundedText(song.title, LIMITS.title),
+            thumbnail: safeHttpsUrl(song.thumbnail) ?? undefined,
+            artist: optionalText(song.artist, LIMITS.text),
+            publishedAt: optionalText(song.publishedAt, 64),
+            source: 'soundcloud',
+            embedUrl: urls.embedUrl,
+            sourceUrl: urls.sourceUrl,
+          };
+        }).filter((song) => song.id && song.title);
+
+        const newPlaylist = await Playlist.create({
+          userId,
+          name: boundedText(v2.title, LIMITS.name) || 'SoundCloud Playlist',
+          songs: playlistSongs,
+        });
+
+        return NextResponse.json({
+          success: true,
+          type: 'playlist',
+          importedCount: playlistSongs.length,
+          data: {
+            id: newPlaylist._id.toString(),
+            name: newPlaylist.name,
+            songs: playlistSongs,
+            isPublic: false,
+            createdAt: newPlaylist.createdAt.toISOString(),
+          },
+        });
+      }
+      if (v2.canonicalUrl && isSoundCloudPage(v2.canonicalUrl)) {
+        resolvedTrackUrl = v2.canonicalUrl;
+      }
+    }
+
+    // Resolve single-track metadata via oEmbed
+    const trackData = await resolveSoundCloudUrl(resolvedTrackUrl);
 
     await dbConnect();
 
@@ -72,7 +126,7 @@ export async function POST(request) {
         title: trackData.title,
         artist: trackData.artist,
         thumbnail: trackData.thumbnail,
-        sourceUrl: scUrl,
+        sourceUrl: resolvedTrackUrl,
         embedUrl: trackData.embedUrl,
         userId,
       });
@@ -90,7 +144,7 @@ export async function POST(request) {
         title: trackData.title,
         artist: trackData.artist,
         thumbnail: trackData.thumbnail,
-        sourceUrl: scUrl,
+        sourceUrl: resolvedTrackUrl,
         embedUrl: trackData.embedUrl,
         source: 'soundcloud',
         importedAt: newTrack.importedAt.toISOString(),
